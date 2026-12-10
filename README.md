@@ -63,7 +63,8 @@ curl --noproxy '*' 'http://127.0.0.1:18090/healthz'
 Compose starts PostgreSQL and the game service. The game service uses host
 networking so it sees players' real addresses. On a host with several IPv4
 addresses, set `SOL_BIND_IP` to the one Sol should use.
-[Deployment](docs/deployment.md) covers configuration, backups and upgrades.
+[Deployment](docs/deployment.md) covers configuration, backups, upgrades and
+the automatic deployment of `main`.
 
 ### DNS
 
@@ -84,8 +85,8 @@ For each enabled game, open its ports on the server (defaults; see
 
 | Game | TCP | UDP |
 | --- | --- | --- |
-| `norrath` | 40800-40807 (gateway), 40900 (lobby) | 40901 (discovery), relay 41000-41099 |
-| `arms` | 40810-40817 (gateway), 40910 (lobby) | 40911 (discovery), relay 41100-41199 |
+| `norrath` | 40800-40807 (gateway), 22000 (lobby) | 22001 (discovery), relay 22100-22199 |
+| `arms` | 40810-40817 (gateway), 22010 (lobby) | 22011 (discovery), relay 22200-22299 |
 
 The health listener and PostgreSQL stay on loopback. **Players open nothing.**
 
@@ -120,7 +121,8 @@ Accounts, friends, ignore lists and network characters live in PostgreSQL
   and a date of birth at account creation; Sol does not store them.
 - **Password reuse.** The games protect passwords only with a key built into
   every disc, so players should use a password unique to the game.
-- **Backups.** Back up with `pg_dump` ([details](docs/deployment.md#backup-and-restore)).
+- **Backups.** Back up with `pg_dump`; a deployed host keeps fourteen daily
+  dumps ([details](docs/deployment.md#backup-and-restore)).
 
 Logs contain client IP addresses and account names, so keep them as private
 as the database. Passwords, session IDs and message text are never logged.
