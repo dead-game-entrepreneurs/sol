@@ -12,6 +12,11 @@ if [[ $command != "deploy $revision" || ! $revision =~ ^[0-9a-f]{40}$ ]]; then
 fi
 
 umask 077
+# An env file without COMPOSE_PROFILES predates the postgres profile: keep the
+# bundled database (docs/deployment.md#using-an-external-postgresql).
+if ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?COMPOSE_PROFILES=' "$base/shared/.env"; then
+  export COMPOSE_PROFILES=${COMPOSE_PROFILES-postgres}
+fi
 exec 9>"$base/shared/deployment.lock"
 flock 9
 # A failed deployment that may have migrated the database leaves this marker naming its
@@ -50,20 +55,31 @@ compose() {
 compose "$release" config --quiet
 docker build -t "sol-game-service:$revision" "$release"
 # Migrations run at startup and cannot be undone by an older image, so take a dump of this
-# deployment's own before starting the new service. Only a first deployment (no release yet and no
-# database volume) has nothing to dump; a stopped PostgreSQL is started and dumped like a running one.
+# deployment's own before starting the new service. Only a first deployment with the bundled
+# database (no release yet and no database volume) has nothing to dump; a stopped bundled
+# PostgreSQL is started and dumped like a running one. An external database is always dumped.
 predeploy=
-if [[ -L $base/current ]] || docker volume inspect sol_sol-postgres >/dev/null 2>&1; then
-  # Dump the database the deployed release uses, before any candidate change to PostgreSQL.
-  dbrelease=$release
-  [[ -L $base/current ]] && dbrelease=$previous
-  compose "$dbrelease" up -d --no-build --wait --wait-timeout 120 postgres
+# Dump the database the deployed release uses, before any candidate change to PostgreSQL. A
+# release whose Compose project lists the postgres service uses the bundled database.
+dbrelease=$release
+[[ -L $base/current ]] && dbrelease=$previous
+services=$(compose "$dbrelease" config --services)
+external=
+grep -qx postgres <<< "$services" || external=1
+if [[ -n $external || -L $base/current ]] || docker volume inspect sol_sol-postgres >/dev/null 2>&1; then
+  [[ -n $external ]] || compose "$dbrelease" up -d --no-build --wait --wait-timeout 120 postgres
   install -d -m 0700 "$base/backups"
   predeploy="$base/backups/pre-deploy-$(date -u +%Y%m%dT%H%M%SZ)-${revision:0:12}"
   partial="$predeploy.partial"
   install -d -m 0700 "$partial"
-  compose "$dbrelease" exec -T postgres pg_dump -U sol -d sol -Fc > "$partial/sol.dump"
-  compose "$dbrelease" exec -T postgres pg_restore --list < "$partial/sol.dump" > /dev/null
+  if [[ -n $external ]]; then
+    compose "$dbrelease" run --rm --no-deps -T pg-client sh -c 'exec pg_dump -d "$SOL_DATABASE_URL" -Fc' \
+      > "$partial/sol.dump"
+    compose "$dbrelease" run --rm --no-deps -T pg-client pg_restore --list < "$partial/sol.dump" > /dev/null
+  else
+    compose "$dbrelease" exec -T postgres pg_dump -U sol -d sol -Fc > "$partial/sol.dump"
+    compose "$dbrelease" exec -T postgres pg_restore --list < "$partial/sol.dump" > /dev/null
+  fi
   mv -- "$partial" "$predeploy"
   partial=
   echo "Pre-deploy backup: $predeploy/sol.dump"

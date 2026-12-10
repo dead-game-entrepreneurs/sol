@@ -8,6 +8,10 @@
 # machine whose other addresses belong to other services. PostgreSQL is
 # published only on loopback for the game service to reach.
 #
+# The bundled PostgreSQL is the "postgres" profile (COMPOSE_PROFILES=postgres
+# in .env). To use an external server instead, set COMPOSE_PROFILES= and
+# SOL_DATABASE_URL (docs/deployment.md#using-an-external-postgresql).
+#
 # Both titles relay all gameplay by default (forced relay), each through its
 # own UDP pool (docs/ports.md): norrath 22100-22199, arms 22200-22299. Host
 # networking publishes nothing, but the host firewall (and any router in
@@ -20,6 +24,7 @@ name: sol
 services:
   postgres:
     image: postgres:18
+    profiles: [postgres]
     restart: unless-stopped
     environment:
       POSTGRES_USER: sol
@@ -48,6 +53,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+        required: false
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -55,7 +61,7 @@ services:
     mem_limit: 256m
     environment:
       # The password travels separately so URL syntax characters in it work.
-      SOL_DATABASE_URL: postgres://sol@127.0.0.1:${SOL_PG_PORT:-55442}/sol?sslmode=disable
+      SOL_DATABASE_URL: ${SOL_DATABASE_URL:-postgres://sol@127.0.0.1:${SOL_PG_PORT:-55442}/sol?sslmode=disable}
       PGPASSWORD: ${POSTGRES_PASSWORD}
       SOL_ADVERTISE_IP: ${SOL_ADVERTISE_IP:?Set the server IPv4 address}
       SOL_ALLOWED_CIDRS: ${SOL_ALLOWED_CIDRS:-0.0.0.0/0}
@@ -91,6 +97,21 @@ services:
       options:
         max-size: 10m
         max-file: "3"
+
+  # A PostgreSQL client for dumps and restores of an external database, run
+  # on demand: docker compose run --rm -T pg-client (docs/deployment.md).
+  pg-client:
+    image: postgres:18
+    profiles: [pg-client]
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      SOL_DATABASE_URL: ${SOL_DATABASE_URL:-postgres://sol@127.0.0.1:${SOL_PG_PORT:-55442}/sol?sslmode=disable}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    entrypoint: []
+    command: ["true"]
 
 volumes:
   sol-postgres:

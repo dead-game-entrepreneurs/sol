@@ -75,3 +75,39 @@ jobs:
               s.close()
           print('Compose startup and gateway passed for both titles.')
           PY
+      # docs/deployment.md#using-an-external-postgresql: no bundled database, one
+      # role and database on another server, and dump and restore with pg-client.
+      - name: Start the Compose stack against an external PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name sol-ci-external -e POSTGRES_PASSWORD=ci-superuser \
+            -p 127.0.0.1:55431:5432 postgres:18
+          export COMPOSE_PROFILES= POSTGRES_PASSWORD=sol-external \
+            SOL_DATABASE_URL='postgres://sol@127.0.0.1:55431/sol?sslmode=disable'
+          compose=(docker compose -f compose.yaml --project-name sol-ci-external --env-file .env.example)
+          trap '"${compose[@]}" logs --no-color game-service | tail -50; "${compose[@]}" down --volumes; docker rm -f sol-ci-external' EXIT
+          for _ in $(seq 60); do
+            docker exec sol-ci-external pg_isready -h 127.0.0.1 -U postgres && break
+            sleep 1
+          done
+          docker exec -i sol-ci-external psql -v ON_ERROR_STOP=1 -U postgres <<'SQL'
+          CREATE ROLE sol LOGIN PASSWORD 'sol-external';
+          CREATE DATABASE sol OWNER sol;
+          REVOKE CONNECT ON DATABASE sol FROM PUBLIC;
+          SQL
+          test "$("${compose[@]}" config --services)" = game-service
+          "${compose[@]}" up -d --wait
+          test "$(curl -fsS http://127.0.0.1:18090/healthz)" = ok
+          sql() { "${compose[@]}" run --rm --no-deps -T pg-client sh -c 'exec psql -v ON_ERROR_STOP=1 -tAq -d "$SOL_DATABASE_URL" -c "$0"' "$1"; }
+          test "$(sql 'SELECT count(*) FROM sol_migrations')" -ge 1
+          sql "INSERT INTO accounts (name, name_key, handle, handle_key, salt, password_hash) VALUES ('ci', 'ci', 'ci', 'ci', 'x', 'x')"
+          "${compose[@]}" run --rm --no-deps -T pg-client sh -c 'exec pg_dump -d "$SOL_DATABASE_URL" -Fc' > sol.dump
+          "${compose[@]}" run --rm --no-deps -T pg-client pg_restore --list < sol.dump > /dev/null
+          sql 'DELETE FROM accounts'
+          "${compose[@]}" stop game-service
+          "${compose[@]}" run --rm --no-deps -T pg-client sh -c '{ echo "DROP OWNED BY CURRENT_USER;"; pg_restore --no-owner -f -; } | psql -1 -q -v ON_ERROR_STOP=1 -d "$SOL_DATABASE_URL"' < sol.dump
+          test "$(sql 'SELECT name FROM accounts')" = ci
+          "${compose[@]}" up -d --wait
+          test "$(curl -fsS http://127.0.0.1:18090/healthz)" = ok
+          echo 'Compose startup, dump and restore passed against an external PostgreSQL.'
