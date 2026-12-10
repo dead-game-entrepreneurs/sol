@@ -234,22 +234,32 @@ login role that owns it; nothing else on the server is shared, and Sol's
 3. To move existing data, do this before step 2: stop the game service,
    dump the bundled database (as under [backup and restore](#backup-and-restore))
    and stop `postgres`. After step 2, restore the dump with the
-   external-database restore command, then `docker compose up -d`. The old
-   container stays stopped (`docker compose --profile postgres rm postgres`
-   removes it) and the `sol-postgres` volume stays until you delete it.
+   external-database restore command and check it (for example
+   `SELECT count(*) FROM accounts` through `pg-client`), then
+   `docker compose up -d`. Until then the new database has taken no writes, so
+   the restore can safely be run again. The old container stays stopped
+   (`docker compose --profile postgres rm postgres` removes it) and the
+   `sol-postgres` volume stays until you delete it.
 
-   On a host with [automatic deployment](#automatic-deployment), use `bin/sol`
-   and keep deployments and backups out of the move: hold the deploy lock for
-   the whole move, and write the recovery marker first, so an interrupted move
-   still blocks deployments, and `bin/backup` skips its run, until you finish
-   it:
+   On a host with [automatic deployment](#automatic-deployment), first install
+   the current `deploy/sol` and `deploy/sol-backup` as `bin/sol` and
+   `bin/backup` (older copies only know the bundled database). Then keep
+   deployments and backups out of the move: hold the deploy lock for the whole
+   move, and write the recovery marker first, so an interrupted move still
+   blocks deployments, and `bin/backup` skips its run, until you finish it.
+   Remove the marker after the restore checks out and before starting the game
+   service, so a marker that is still present always means the new database
+   has taken no writes:
 
    ```sh
    cd ~/sol-service && exec 9>shared/deployment.lock && flock 9
    exec 8>shared/backup.lock && flock 8   # waits for a running bin/backup
-   echo 'moving to an external PostgreSQL' > shared/recovery-required
-   # ... the move above, with bin/sol ...
-   rm -f shared/recovery-required   # once Sol is healthy on the new database
+   echo 'moving to an external PostgreSQL; the new database has taken no writes' > shared/recovery-required
+   # ... stop, dump, edit shared/.env, restore and check, as above, with bin/sol ...
+   rm -f shared/recovery-required
+   bin/sol up -d --wait
+   exec 8>&- 9>&-
+   bin/backup   # confirms the backup job reaches the new database
    ```
 
 Backups, the deploy script's pre-deploy dump and the recovery steps all work

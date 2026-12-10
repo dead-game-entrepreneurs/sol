@@ -71,14 +71,20 @@ if [[ $external != "$target_external" ]]; then
   echo "$revision would switch between the bundled and an external database; switch with bin/sol first (docs/deployment.md#using-an-external-postgresql)" >&2
   exit 1
 fi
-# pg-client must dump the database the candidate will migrate, even with host overrides.
-if [[ -n $external ]] && ! compose "$release" --profile pg-client config --format json | python3 -c '
-import json, sys
-s = json.load(sys.stdin)["services"]
-key = lambda n: [s[n].get("environment", {}).get(k) for k in ("SOL_DATABASE_URL", "PGPASSWORD")]
-sys.exit(key("game-service") != key("pg-client"))'; then
-  echo "game-service and pg-client use different databases; align SOL_DATABASE_URL and PGPASSWORD" >&2
-  exit 1
+# The dump (the deployed release's pg-client) and later backups (the candidate's) must cover the
+# database the candidate migrates, even with host overrides. Prints a digest, never the password.
+dbtarget() {
+  compose "$1" --profile pg-client config --format json | python3 -c '
+import hashlib, json, sys
+env = json.load(sys.stdin)["services"][sys.argv[1]].get("environment", {})
+print(hashlib.sha256(json.dumps([env.get("SOL_DATABASE_URL"), env.get("PGPASSWORD")]).encode()).hexdigest())' "$2"
+}
+if [[ -n $external ]]; then
+  migrated=$(dbtarget "$release" game-service)
+  if [[ $(dbtarget "$dbrelease" pg-client) != "$migrated" || $(dbtarget "$release" pg-client) != "$migrated" ]]; then
+    echo "The pre-deploy dump would not cover the database $revision migrates; align SOL_DATABASE_URL and PGPASSWORD" >&2
+    exit 1
+  fi
 fi
 if [[ -n $external || -L $base/current ]] || docker volume inspect sol_sol-postgres >/dev/null 2>&1; then
   [[ -n $external ]] || compose "$dbrelease" up -d --no-build --wait --wait-timeout 120 postgres
