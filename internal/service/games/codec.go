@@ -26,7 +26,7 @@ type Options struct {
 	JoinReplies JoinReplies
 	// CancelLeavesRoom also takes a cancelling player out of its private room.
 	CancelLeavesRoom bool
-	// MatchNeedsLogin closes a connection that lists games before signing in.
+	// MatchNeedsLogin lists no games to a connection that has not signed in.
 	MatchNeedsLogin bool
 	// OwnPublicAddress tells a relayed client its public endpoint in 0x3E and
 	// 0x40 instead of its relay endpoint (docs/services/relay.md#own-address).

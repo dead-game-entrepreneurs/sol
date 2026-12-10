@@ -48,7 +48,7 @@ A host that disconnects removes its game, as upstream did.
 | `IDs` | The title's message IDs; `Acknowledge` lists IDs answered with an empty success |
 | `JoinReplies` | Reply codes for the join request, and whether a full game is refused |
 | `CancelLeavesRoom` | Leaving a game also leaves the private room |
-| `MatchNeedsLogin` | Listing games before login closes the connection (Return to Arms, as upstream) |
+| `MatchNeedsLogin` | Listing games before login returns an empty list (Return to Arms). Upstream closed the connection, but the client asks about 9 s after connecting even on the login screen ([notes](../games/arms/network.md#local-run-2026-12-10)) |
 | `OwnPublicAddress` | See above |
 
 ## Collaborators

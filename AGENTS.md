@@ -29,6 +29,7 @@ Read these before changing wire behavior:
 | `internal/storage` | Store interfaces, the PostgreSQL and memory stores, embedded migrations |
 | `tests/` | Public-API suites mirroring the source path; harnesses in `tests/support` (`titletest`, `realmtest`, `nattest`) |
 | `tools/` | The publication audit |
+| `deploy/` | Production deploy entrypoint, Compose wrapper and daily backup ([deployment](docs/deployment.md#automatic-deployment)) |
 
 Rules for placing code:
 
@@ -91,8 +92,8 @@ python3 -m unittest discover -s tools -p 'test_*.py'
 
 `scripts/go test -race` needs cgo; use `scripts/test-postgres` or set
 `SOL_GO_IMAGE=golang:1.27.4`. The audit's `--git` mode reads only tracked and
-staged files, so `git add` new files first. No automatic deployment exists
-yet ([deployment](docs/deployment.md#automatic-deployment)).
+staged files, so `git add` new files first. A push to `main` deploys to
+production automatically ([deployment](docs/deployment.md#automatic-deployment)).
 
 ## Docs, logs and publication
 

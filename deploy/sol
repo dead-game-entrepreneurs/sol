@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Runs Docker Compose for the deployed release; installed as ~/sol-service/bin/sol.
+set -euo pipefail
+base=$(cd -- "$(dirname -- "$0")/.." && pwd)
+exec docker compose --project-name sol --env-file "$base/shared/.env" \
+  -f "$base/current/compose.yaml" -f "$base/shared/compose.local.yaml" "$@"

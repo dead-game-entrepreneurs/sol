@@ -64,7 +64,7 @@ jobs:
           # The gateway answers with the lobby address (message 0x43).
           python3 - <<'PY'
           import socket, struct
-          for port, lobby in ((40800, 40900), (40810, 40910)):
+          for port, lobby in ((40800, 22000), (40810, 22010)):
               body = struct.pack('<HII', 0x43, 1, 2)
               s = socket.create_connection(('127.0.0.1', port), timeout=5)
               s.sendall(struct.pack('>I', len(body) + 4) + body)

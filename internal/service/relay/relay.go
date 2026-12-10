@@ -262,6 +262,11 @@ func (r *Relay) Observe(key uint64, observed netip.AddrPort, port int) {
 	}
 	if first {
 		r.log.Info("relay lease confirmed", "relay_port", l.port, "game_id", l.group, "observed", observed.String())
+		if observed.Addr() == r.cfg.Address {
+			// Clients that compare peer IPs with their own then bypass the relay.
+			r.log.Warn("player shares the relay address; give the relay its own (SOL_RELAY_ADVERTISE_IP)",
+				"relay_port", l.port, "observed", observed.String())
+		}
 	}
 	r.flushTo(l, false)
 }
@@ -461,6 +466,10 @@ func (r *Relay) forward(sender, dest *lease, data []byte, now time.Time) {
 	}
 	r.queue(sender.port, data, to)
 	dest.active = now
+	if sender.packets <= 20 || sender.packets%500 == 0 {
+		r.log.Debug("relay packet forwarded", "from_port", sender.port, "relay_port", dest.port,
+			"to", to.String(), "bytes", len(data), "sender_packets", sender.packets)
+	}
 }
 
 // queue adds a datagram to send once Runtime.Mu is released; the sweep loop

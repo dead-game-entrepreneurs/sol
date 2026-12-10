@@ -2,8 +2,10 @@
 
 Sol's behavior comes from three sources: the upstream server's code (which
 players used with real consoles), Ghidra reads of the two discs, and loopback
-tests with simulated NATs. None of Sol's own builds has been tried with a
-real client yet.
+tests with simulated NATs. One local run of each game (two players on one
+LAN, forced relay) has worked
+([Norrath](games/norrath/network.md#local-run-2026-12-10),
+[Return to Arms](games/arms/network.md#local-run-2026-12-10)).
 
 Each item below names what to check. The detail is in the game's notes
 ([Norrath](games/norrath/network.md#still-to-test),
@@ -24,12 +26,12 @@ Each item below names what to check. The detail is in the game's notes
 
 ## Champions of Norrath
 
-4. **Start packet.** Capture the lobby type-9 start packet. Check its layout
-   and that guests accept the rewritten copy.
+4. **Start packet.** Capture the lobby type-9 start packet and check its
+   layout. Guests accept the rewritten copy (local run).
 5. **First contact.** Whether any direct packet reaches a guest before the
    relayed one and locks a peer's address.
-6. **Play after the lobby.** Players leave the lobby at game start; check
-   that the game keeps playing through the relay until it ends.
+6. **Play after the lobby.** Players leave the lobby at game start, and play
+   continues through the relay (local run). Check a whole game to its end.
 7. **Real credentials.** Whether any Champions of Norrath build sends
    credentials other than `foo`/`bar`.
 
@@ -41,6 +43,8 @@ Each item below names what to check. The detail is in the game's notes
    relayed connection to the right record.
 10. **Address order.** The order the client expects in 0x55 and 0x57 (break
     at 0x329440 and 0x329880).
-11. **Join success.** Whether 0x5F follows WELCOME.
-12. **Accounts and characters.** Account creation, friends, messages, rooms,
-    and a network character save by the host for a guest, then a load.
+11. **Join success.** 0x5F follows the connection (local run); check it with
+    three or more players.
+12. **Accounts and characters.** Account creation, friends, rooms and
+    character creation and saves work (local run). Still to check: private
+    messages, and a save by the host for a guest, then a load.

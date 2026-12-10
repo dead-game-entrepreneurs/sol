@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Daily private PostgreSQL backup (cron: /etc/cron.d/sol-backup); installed as
+# ~/sol-service/bin/backup and keeps the 14 newest dumps (docs/deployment.md).
+set -euo pipefail
+umask 077
+base=$(cd -- "$(dirname -- "$0")/.." && pwd)
+mkdir -p "$base/backups"
+chmod 700 "$base/backups"
+exec 9>"$base/shared/backup.lock"
+flock -n 9 || exit 0
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+staging=$(mktemp -d "$base/backups/.partial.XXXXXXXX")
+trap 'rm -rf -- "$staging"' EXIT
+"$base/bin/sol" exec -T postgres pg_dump -U sol -d sol -Fc > "$staging/sol.dump"
+"$base/bin/sol" exec -T postgres pg_restore --list < "$staging/sol.dump" > /dev/null
+chmod 600 "$staging/sol.dump"
+mv -- "$staging" "$base/backups/$stamp"
+python3 - "$base/backups" <<'PY'
+from pathlib import Path
+import re, shutil, sys
+root = Path(sys.argv[1])
+backups = sorted(p for p in root.iterdir()
+                 if p.is_dir() and not p.is_symlink() and re.fullmatch(r'\d{8}T\d{6}Z', p.name))
+for old in backups[:-14]:
+    shutil.rmtree(old)
+PY
+printf 'Private PostgreSQL backup verified: %s\n' "$stamp"

@@ -208,6 +208,10 @@ func (rt *Runtime) ServeConn(ctx context.Context, conn net.Conn, listener string
 			reason = errorKind(err)
 			break
 		}
+		if len(body) == 0 {
+			// Return to Arms sends empty frames as keep-alives; upstream skips them.
+			continue
+		}
 		req, err := realm.ParseRequest(body)
 		if err != nil {
 			reason = err.Error()
