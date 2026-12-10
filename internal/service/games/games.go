@@ -300,9 +300,7 @@ func (g *Service) left(u *login.User) {
 		g.relay.Detach(p.Key)
 	}
 	// A later login on the same connection starts as a new player.
-	if game != nil {
-		game.Members = slices.DeleteFunc(game.Members, func(x *Player) bool { return x == p })
-	}
+	g.leaveGame(p)
 	*p = Player{}
 }
 

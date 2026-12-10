@@ -246,6 +246,7 @@ login role that owns it; nothing else on the server is shared, and Sol's
 
    ```sh
    cd ~/sol-service && exec 9>shared/deployment.lock && flock 9
+   exec 8>shared/backup.lock && flock 8   # waits for a running bin/backup
    echo 'moving to an external PostgreSQL' > shared/recovery-required
    # ... the move above, with bin/sol ...
    rm -f shared/recovery-required   # once Sol is healthy on the new database

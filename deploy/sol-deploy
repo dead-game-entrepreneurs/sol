@@ -71,6 +71,15 @@ if [[ $external != "$target_external" ]]; then
   echo "$revision would switch between the bundled and an external database; switch with bin/sol first (docs/deployment.md#using-an-external-postgresql)" >&2
   exit 1
 fi
+# pg-client must dump the database the candidate will migrate, even with host overrides.
+if [[ -n $external ]] && ! compose "$release" --profile pg-client config --format json | python3 -c '
+import json, sys
+s = json.load(sys.stdin)["services"]
+key = lambda n: [s[n].get("environment", {}).get(k) for k in ("SOL_DATABASE_URL", "PGPASSWORD")]
+sys.exit(key("game-service") != key("pg-client"))'; then
+  echo "game-service and pg-client use different databases; align SOL_DATABASE_URL and PGPASSWORD" >&2
+  exit 1
+fi
 if [[ -n $external || -L $base/current ]] || docker volume inspect sol_sol-postgres >/dev/null 2>&1; then
   [[ -n $external ]] || compose "$dbrelease" up -d --no-build --wait --wait-timeout 120 postgres
   install -d -m 0700 "$base/backups"
