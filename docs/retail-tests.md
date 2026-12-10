@@ -35,7 +35,8 @@ Each item below names what to check. The detail is in the game's notes
 7. **Real credentials.** Whether any Champions of Norrath build sends
    credentials other than `foo`/`bar`.
 8. **Stage.** What the stage in a public game's `name [stage]` (0x0A)
-   holds, which the stats report as the map ([notes](games/norrath/network.md#stats)).
+   holds: a fixed level name the stats could report as the map, or player
+   text ([notes](games/norrath/network.md#stats)).
 
 ## Champions: Return to Arms
 

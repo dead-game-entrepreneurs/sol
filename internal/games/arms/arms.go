@@ -91,11 +91,15 @@ func (Codec) DecodeCreate(r *realm.Reader, private bool) (games.Create, error) {
 // ParseGameInfo splits "difficulty,mode,kills,mission,save|name"; the
 // attributes stay zero when the numbers do not parse.
 func ParseGameInfo(info string) (name string, attributes [5]int8) {
-	name, attributes, _ = parseGameInfo(info)
+	name, wide, _ := parseGameInfo(info)
+	for i, n := range wide {
+		attributes[i] = int8(n)
+	}
 	return name, attributes
 }
 
-func parseGameInfo(info string) (name string, attributes [5]int8, ok bool) {
+// parseGameInfo keeps the numbers at full width, as the stats report them raw.
+func parseGameInfo(info string) (name string, attributes [5]int, ok bool) {
 	numbers, name, found := strings.Cut(info, "|")
 	if !found {
 		return "", attributes, false
@@ -104,13 +108,13 @@ func parseGameInfo(info string) (name string, attributes [5]int8, ok bool) {
 	if len(fields) < len(attributes) {
 		return name, attributes, false
 	}
-	var parsed [5]int8
+	var parsed [5]int
 	for i := range parsed {
 		n, err := strconv.Atoi(strings.TrimSpace(fields[i]))
 		if err != nil {
 			return name, attributes, false
 		}
-		parsed[i] = int8(n)
+		parsed[i] = n
 	}
 	return name, parsed, true
 }
@@ -132,12 +136,12 @@ func (Codec) Stats(g *games.Game) games.Settings {
 		return games.Settings{}
 	}
 	return games.Settings{
-		GameType: "mode " + strconv.Itoa(int(a[attrMode])),
-		Map:      "mission " + strconv.Itoa(int(a[attrMission])),
+		GameType: "mode " + strconv.Itoa(a[attrMode]),
+		Map:      "mission " + strconv.Itoa(a[attrMission]),
 		Attributes: map[string]any{
-			"difficulty":       int(a[attrDifficulty]),
-			"arena_kill_count": int(a[attrArenaKills]),
-			"network_save":     int(a[attrNetworkSave]),
+			"difficulty":       a[attrDifficulty],
+			"arena_kill_count": a[attrArenaKills],
+			"network_save":     a[attrNetworkSave],
 		},
 	}
 }

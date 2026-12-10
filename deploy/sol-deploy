@@ -14,7 +14,7 @@ fi
 umask 077
 # An env file without COMPOSE_PROFILES predates the postgres profile: keep the
 # bundled database (docs/deployment.md#using-an-external-postgresql).
-if ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?COMPOSE_PROFILES=' "$base/shared/.env"; then
+if ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?COMPOSE_PROFILES[[:space:]]*[=:]' "$base/shared/.env"; then
   export COMPOSE_PROFILES=${COMPOSE_PROFILES-postgres}
 fi
 exec 9>"$base/shared/deployment.lock"
@@ -63,6 +63,14 @@ dbrelease=$release
 services=$(compose "$dbrelease" config --services)
 external=
 grep -qx postgres <<< "$services" || external=1
+target=$(compose "$release" config --services)
+target_external=
+grep -qx postgres <<< "$target" || target_external=1
+# The dump protects only the database the deployed release uses, so a deploy never switches it.
+if [[ $external != "$target_external" ]]; then
+  echo "$revision would switch between the bundled and an external database; switch with bin/sol first (docs/deployment.md#using-an-external-postgresql)" >&2
+  exit 1
+fi
 if [[ -n $external || -L $base/current ]] || docker volume inspect sol_sol-postgres >/dev/null 2>&1; then
   [[ -n $external ]] || compose "$dbrelease" up -d --no-build --wait --wait-timeout 120 postgres
   install -d -m 0700 "$base/backups"
@@ -87,14 +95,17 @@ fi
 docker tag "sol-game-service:$revision" sol-game-service:local
 if ! compose "$release" up -d --no-build --wait --wait-timeout 120; then
   echo "Deployment of $revision failed; restoring $(basename "$previous")" >&2
+  restored=
   if docker image inspect sol-game-service:rollback >/dev/null 2>&1; then
     docker tag sol-game-service:rollback sol-game-service:local
-    if ! compose "$previous" up -d --no-build --wait --wait-timeout 120; then
-      echo "Rollback did not become healthy; if a migration ran, restore ${predeploy:-the pre-deploy dump}/sol.dump" >&2
-      if [[ -n $predeploy ]]; then
-        printf '%s/sol.dump (deploying %s over %s)\n' "$predeploy" "$revision" "$(basename "$previous")" \
-          > "$base/shared/recovery-required"
-      fi
+    compose "$previous" up -d --no-build --wait --wait-timeout 120 && restored=1
+  fi
+  # Without a healthy rollback (or an image to roll back to), a migration may have run.
+  if [[ -z $restored ]]; then
+    echo "Rollback did not become healthy; if a migration ran, restore ${predeploy:-the pre-deploy dump}/sol.dump" >&2
+    if [[ -n $predeploy ]]; then
+      printf '%s/sol.dump (deploying %s over %s)\n' "$predeploy" "$revision" "$(basename "$previous")" \
+        > "$base/shared/recovery-required"
     fi
   fi
   exit 1

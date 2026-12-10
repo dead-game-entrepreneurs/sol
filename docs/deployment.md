@@ -73,13 +73,14 @@ password, so nothing is installed on the host and no superuser is needed:
 docker compose run --rm --no-deps -T pg-client sh -c 'exec pg_dump -d "$SOL_DATABASE_URL" -Fc' > sol-$(date -u +%Y%m%dT%H%M%SZ).dump
 ```
 
-Sol's role cannot drop and create its database, so a restore drops what the
-role owns and replays the dump in one transaction (tables a failed migration
-added go too):
+Sol's role cannot drop and create its database, so a restore converts the
+whole dump to SQL first, then drops what the role owns and replays it in one
+transaction (tables a failed migration added go too). A dump that does not
+convert changes nothing:
 
 ```sh
 docker compose stop game-service
-docker compose run --rm --no-deps -T pg-client sh -c '{ echo "DROP OWNED BY CURRENT_USER;"; pg_restore --no-owner -f -; } | psql -1 -q -v ON_ERROR_STOP=1 -d "$SOL_DATABASE_URL"' < sol-backup.dump
+docker compose run --rm --no-deps -T pg-client sh -c 'pg_restore --no-owner -f /tmp/restore.sql && { echo "DROP OWNED BY CURRENT_USER;"; cat /tmp/restore.sql; } | psql -1 -q -v ON_ERROR_STOP=1 -d "$SOL_DATABASE_URL"' < sol-backup.dump
 docker compose start game-service
 ```
 
@@ -120,13 +121,15 @@ root-owned as `/usr/local/sbin/sol-deploy`. The script:
    release's Compose file (migrations cannot be undone by an older image);
    only a host's first deployment skips it. With an
    [external database](#using-an-external-postgresql) it dumps through
-   `pg-client` instead, on every deployment;
+   `pg-client` instead, on every deployment. A revision that would switch
+   between the bundled and an external database is refused: switch with
+   `bin/sol` as described there;
 5. tags the running image `:rollback`, makes the new one `:local`, and runs
    `docker compose up -d --no-build --wait`;
 6. if the service is not healthy within 120 s, brings the previous release
-   back up. If that also fails, it writes `shared/recovery-required` naming
-   the dump, and refuses every deployment until an operator restores it and
-   removes the file. On success it points `current` at the release and keeps
+   back up. If that also fails, or there is no previous image, it writes
+   `shared/recovery-required` naming the dump, and refuses every deployment
+   until an operator restores it and removes the file. On success it points `current` at the release and keeps
    the ten newest pre-deploy dumps.
 
 A deploy that changes the image restarts the game service and disconnects
@@ -154,7 +157,7 @@ With an external database, replace the `dropdb`, `createdb` and `pg_restore`
 lines with:
 
 ```sh
-bin/sol run --rm --no-deps -T pg-client sh -c '{ echo "DROP OWNED BY CURRENT_USER;"; pg_restore --no-owner -f -; } | psql -1 -q -v ON_ERROR_STOP=1 -d "$SOL_DATABASE_URL"' \
+bin/sol run --rm --no-deps -T pg-client sh -c 'pg_restore --no-owner -f /tmp/restore.sql && { echo "DROP OWNED BY CURRENT_USER;"; cat /tmp/restore.sql; } | psql -1 -q -v ON_ERROR_STOP=1 -d "$SOL_DATABASE_URL"' \
   < backups/pre-deploy-<timestamp>-<revision>/sol.dump
 ```
 

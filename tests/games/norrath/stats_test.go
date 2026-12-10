@@ -9,18 +9,13 @@ import (
 	"github.com/dead-game-entrepreneurs/sol/internal/service/games"
 )
 
-// Only a game info of exactly "name [stage]" gives a map, so text a player
-// typed in brackets never becomes one (docs/games/norrath/network.md#stats).
-func TestStatsMapIsTheStage(t *testing.T) {
-	for info, want := range map[string]string{
-		"Wanderers [Kelethin]":   "Kelethin",
-		"[Brom] trip [Kelethin]": "",
-		"Wanderers [Brom] home":  "",
-		"Wanderers":              "",
+// The stage may be player text, so no game reports settings
+// (docs/games/norrath/network.md#stats).
+func TestStatsReportNoSettings(t *testing.T) {
+	for _, g := range []*games.Game{
+		{Name: "Wanderers [Kelethin]"},
+		{Name: "Wanderers", Private: true},
 	} {
-		got := norrath.Codec{}.Stats(&games.Game{Info: info})
-		require.Equal(t, games.Settings{Map: want}, got, info)
+		require.Equal(t, games.Settings{}, norrath.Codec{}.Stats(g), g.Name)
 	}
-	private := norrath.Codec{}.Stats(&games.Game{Info: "Wanderers [Kelethin]", Private: true})
-	require.Equal(t, games.Settings{}, private)
 }

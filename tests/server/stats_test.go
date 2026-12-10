@@ -28,7 +28,7 @@ const lan = "192.0.2.50"
 // may appear in the stats document (docs/stats-api.md#privacy).
 var private = []string{
 	"Aria", "Brom", "aria-login", "brom-login", "foo", // accounts and handles
-	"Ruins Run", "Wanderers", "Den of Brom", // games and rooms
+	"Ruins Run", "Wanderers", "Den of Brom", "Kelethin", // games, a stage, rooms
 	"Thalindra", "Shaman", // a network character's name and class
 	"127.0.0.", lan, "4001", // client and relay addresses, LAN port
 	"Epic", "Legendary", // public room names
@@ -204,7 +204,7 @@ func TestStatsDocument(t *testing.T) {
 	require.Equal(t, 1, n.PlayersInLobbies, "the idle player is only signed in")
 	games = lobbies(n, "game")
 	require.Len(t, games, 1)
-	require.Equal(t, "Kelethin", *games[0].Map)
+	require.Nil(t, games[0].Map, "the stage may be player text")
 	require.Nil(t, games[0].GameType)
 
 	reply, _ := host.Call(0x23, host.Session)

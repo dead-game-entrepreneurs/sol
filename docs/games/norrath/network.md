@@ -197,24 +197,24 @@ character data.
   - games (`kind` `game`; `private` is true for a private game): `waiting`
     while forming, `playing` with `started_at` once the host sends 0x23.
     A started game leaves the realm's lists but stays in the document while
-    a member is still signed in.
+    a signed-in player is attached to it.
 - **IDs.** `room-<n>` and `game-<n>` come from server counters, never from a
   name.
 - **Players.** `players_online` counts signed-in sessions; an account cannot
   sign in twice, and each anonymous `foo` session counts as one player.
-  A game's `players` and `max_players` are the host's `current / max` game
-  data (0x44), as in the game list.
+  A waiting game's `players` and `max_players` are the host's `current / max`
+  game data (0x44), as in the game list; a started game's `players` counts the
+  signed-in players attached to it.
 - **Settings** (`norrath.Codec.Stats`):
 
   | Field | Value | Label |
   | --- | --- | --- |
-  | `map` | the stage of a public game's `name [stage]` (0x0A), raw | [upstream: `m_stageName` from `ParseNameAndStage`]; what the client writes there is a [candidate] |
+  | `map` | `null` | upstream calls the bracketed part of 0x0A's `name [stage]` the stage (`m_stageName`, `ParseNameAndStage`) [upstream], but whether the client fills it from a menu or the player types it is a [candidate] |
   | `game_type` | `null`: no mode field is known | |
   | attributes | none beyond `kind` and `private`; 0x0A's four leading fields are unknown | [upstream comment: "Some kind of match attributes"] |
 
-  The game name is player text, so `map` is filled only when the game info
-  has exactly one bracketed part, at its end; otherwise, and for private
-  games, it is `null`.
+  The stage could carry player text, which the document must never contain,
+  so it is not reported until a client trace shows it is a fixed level name.
 - **Limit.** Players leave the lobby when a game starts
   ([local run](#local-run-2026-12-10)), so a started game drops out of the
   document within seconds while play goes on through the relay.
@@ -340,5 +340,5 @@ These are also collected in [retail and PCSX2 tests](../../retail-tests.md).
 7. Whether the client verifies the type-4 checksum (irrelevant to the relay,
    which leaves those packets alone).
 8. What the stage in 0x0A's `name [stage]` holds (a level name such as
-   `Kelethin`, or text the player typed), which the [stats](#stats) report
-   as the map.
+   `Kelethin`, or text the player typed). If it is a fixed level name, the
+   [stats](#stats) can report it as the map.

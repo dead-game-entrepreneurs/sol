@@ -72,6 +72,12 @@ type Source interface {
 // Collect snapshots one title. Call it with the title's Runtime.Mu held.
 func Collect(info *game.Info, users Users, sources ...Source) Title {
 	out := Title{Slug: info.Slug, Name: info.DisplayName, Platform: info.Platform, Lobbies: []Lobby{}}
+	for _, s := range sources {
+		for _, l := range s.Lobbies() {
+			out.Lobbies = append(out.Lobbies, clean(l))
+		}
+	}
+	// Lobbies first: it settles which games are listed before Occupies counts.
 	all := users.All()
 	out.PlayersOnline = len(all)
 	for _, u := range all {
@@ -80,11 +86,6 @@ func Collect(info *game.Info, users Users, sources ...Source) Title {
 				out.PlayersInLobbies++
 				break
 			}
-		}
-	}
-	for _, s := range sources {
-		for _, l := range s.Lobbies() {
-			out.Lobbies = append(out.Lobbies, clean(l))
 		}
 	}
 	return out

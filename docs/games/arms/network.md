@@ -155,12 +155,13 @@ character data.
   - games (`kind` `game`; `private` is true for a private game): `waiting`
     while forming, `playing` with `started_at` once the host sends 0x23.
     A started game leaves the realm's lists but stays in the document while
-    a member is still signed in.
+    a signed-in player is attached to it.
 - **IDs.** `room-<n>` and `game-<n>` come from server counters, never from a
   name.
 - **Players.** `players_online` counts signed-in sessions; an account cannot
   sign in twice.
-  A game's `players` counts the host and joiners recorded by 0x5F, and
+  A waiting game's `players` counts the host and joiners recorded by 0x5F; a
+  started game's counts the signed-in players still attached to it.
   `max_players` is 4 (upstream `GameSession::m_members`).
 - **Settings** (`arms.Codec.Stats`), from a public game's
   `difficulty,mode,kills,mission,save|name` (0x54). Upstream names the five

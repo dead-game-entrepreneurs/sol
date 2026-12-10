@@ -76,24 +76,16 @@ func (Codec) DecodeCreate(r *realm.Reader, private bool) (games.Create, error) {
 	r.U32()
 	r.U32()
 	r.U32()
-	info := r.UTF16()
-	name, stage := NameAndStage(info)
+	name, stage := NameAndStage(r.UTF16())
 	if name == "" {
 		return games.Create{}, r.Err()
 	}
-	return games.Create{Name: name + " [" + stage + "]", Info: info}, r.Err()
+	return games.Create{Name: name + " [" + stage + "]"}, r.Err()
 }
 
-// Stats gives a public game's stage as its map, only when the game info is
-// exactly "name [stage]" (docs/games/norrath/network.md#stats).
-func (Codec) Stats(g *games.Game) games.Settings {
-	info := g.Info
-	if g.Private || strings.Count(info, "[") != 1 || strings.Count(info, "]") != 1 || !strings.HasSuffix(info, "]") {
-		return games.Settings{}
-	}
-	_, stage := NameAndStage(info)
-	return games.Settings{Map: strings.TrimSpace(stage)}
-}
+// Stats reports no settings: the stage may be player text, so it is not a map
+// until client evidence shows otherwise (docs/games/norrath/network.md#stats).
+func (Codec) Stats(*games.Game) games.Settings { return games.Settings{} }
 
 // NameAndStage splits "name [stage]" (upstream ParseNameAndStage).
 func NameAndStage(info string) (name, stage string) {

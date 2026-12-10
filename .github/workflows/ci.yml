@@ -106,7 +106,13 @@ jobs:
           "${compose[@]}" run --rm --no-deps -T pg-client pg_restore --list < sol.dump > /dev/null
           sql 'DELETE FROM accounts'
           "${compose[@]}" stop game-service
-          "${compose[@]}" run --rm --no-deps -T pg-client sh -c '{ echo "DROP OWNED BY CURRENT_USER;"; pg_restore --no-owner -f -; } | psql -1 -q -v ON_ERROR_STOP=1 -d "$SOL_DATABASE_URL"' < sol.dump
+          "${compose[@]}" run --rm --no-deps -T pg-client sh -c 'pg_restore --no-owner -f /tmp/restore.sql && { echo "DROP OWNED BY CURRENT_USER;"; cat /tmp/restore.sql; } | psql -1 -q -v ON_ERROR_STOP=1 -d "$SOL_DATABASE_URL"' < sol.dump
+          test "$(sql 'SELECT name FROM accounts')" = ci
+          restore='pg_restore --no-owner -f /tmp/restore.sql && { echo "DROP OWNED BY CURRENT_USER;"; cat /tmp/restore.sql; } | psql -1 -q -v ON_ERROR_STOP=1 -d "$SOL_DATABASE_URL"'
+          if printf 'not a dump' | "${compose[@]}" run --rm --no-deps -T pg-client sh -c "$restore"; then
+            echo 'A corrupt dump was restored' >&2
+            exit 1
+          fi
           test "$(sql 'SELECT name FROM accounts')" = ci
           "${compose[@]}" up -d --wait
           test "$(curl -fsS http://127.0.0.1:18090/healthz)" = ok

@@ -105,6 +105,7 @@ services:
     profiles: [pg-client]
     network_mode: host
     read_only: true
+    tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     environment:

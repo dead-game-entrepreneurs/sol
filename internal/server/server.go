@@ -304,8 +304,13 @@ func (p *process) health() error {
 	return nil
 }
 
-// stats serves the stats document, snapshotting each title under its lock.
-func (p *process) stats(w http.ResponseWriter, _ *http.Request) {
+// stats serves the stats document to loopback clients only, whatever
+// SOL_HTTP_BIND is, snapshotting each title under its lock.
+func (p *process) stats(w http.ResponseWriter, r *http.Request) {
+	if peer, err := netip.ParseAddrPort(r.RemoteAddr); err != nil || !peer.Addr().Unmap().IsLoopback() {
+		http.NotFound(w, r)
+		return
+	}
 	doc := stats.Document{Schema: stats.Schema, Service: StatsService, GeneratedAt: stats.Timestamp(time.Now()),
 		Games: make([]stats.Title, 0, len(p.titles))}
 	for _, tr := range p.titles {

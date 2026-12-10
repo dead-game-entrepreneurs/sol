@@ -157,6 +157,7 @@ type Users interface {
 	User(*service.Session) *login.User
 	BySessionID(string) *login.User
 	OnLeave(func(*login.User))
+	All() []*login.User
 }
 
 // Service is the games service of one runtime.
@@ -607,7 +608,7 @@ func (g *Service) start(_ context.Context, s *service.Session, req *realm.Reques
 	game := g.Player(u).Game
 	game.State, game.StartedAt = Started, g.rt.Now()
 	g.remove(game, "started")
-	g.started = append(g.pruneStarted(), game)
+	g.started = append(g.pruneStarted(g.attached()), game)
 	if g.rooms != nil {
 		g.rooms.ClosePrivate(game.Name)
 	}
@@ -615,21 +616,29 @@ func (g *Service) start(_ context.Context, s *service.Session, req *realm.Reques
 	return service.Keep, nil
 }
 
-// pruneStarted drops started games none of whose members is still signed in.
-func (g *Service) pruneStarted() []*Game {
-	g.started = slices.DeleteFunc(g.started, func(game *Game) bool {
-		return !slices.ContainsFunc(game.Members, func(p *Player) bool {
-			return p.Game == game && g.users.User(p.User.Session) == p.User
-		})
-	})
+// attached counts the signed-in users whose game each game is.
+func (g *Service) attached() map[*Game]int {
+	n := map[*Game]int{}
+	for _, u := range g.users.All() {
+		if game := service.State(u.Session, g.key).Game; game != nil {
+			n[game]++
+		}
+	}
+	return n
+}
+
+// pruneStarted drops started games no signed-in user is attached to.
+func (g *Service) pruneStarted(attached map[*Game]int) []*Game {
+	g.started = slices.DeleteFunc(g.started, func(game *Game) bool { return attached[game] == 0 })
 	return g.started
 }
 
-// Lobbies lists every game, waiting or started, for the stats document. Call
-// it with Runtime.Mu held.
+// Lobbies lists every game, waiting or started, for the stats document; a
+// started game counts its attached players. Call it with Runtime.Mu held.
 func (g *Service) Lobbies() []stats.Lobby {
+	attached := g.attached()
 	var out []stats.Lobby
-	for _, game := range slices.Concat(g.games, g.pruneStarted()) {
+	for _, game := range slices.Concat(g.games, g.pruneStarted(attached)) {
 		set := g.opts.Codec.Stats(game)
 		l := stats.Lobby{
 			ID: "game-" + strconv.FormatUint(uint64(game.ID), 10), State: stats.Waiting,
@@ -642,7 +651,7 @@ func (g *Service) Lobbies() []stats.Lobby {
 		}
 		l.Attributes["kind"], l.Attributes["private"] = "game", game.Private
 		if game.State == Started {
-			l.State, l.StartedAt = stats.Playing, stats.Time(game.StartedAt)
+			l.State, l.StartedAt, l.Players = stats.Playing, stats.Time(game.StartedAt), attached[game]
 		}
 		out = append(out, l)
 	}
