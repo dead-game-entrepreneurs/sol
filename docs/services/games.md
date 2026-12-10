@@ -44,7 +44,7 @@ A host that disconnects removes its game, as upstream did.
 
 | Option | Meaning |
 | --- | --- |
-| `Codec` | The title's request and result layouts (`DecodeCreate`, `DecodeJoin`, `EncodeGetGame`, `EncodeMatch`, `RequestConnect`, `Form`) |
+| `Codec` | The title's request and result layouts (`DecodeCreate`, `DecodeJoin`, `EncodeGetGame`, `EncodeMatch`, `RequestConnect`, `Form`), and `Stats`, a game's public settings for the [stats document](../stats-api.md) (the title's "Stats" notes) |
 | `IDs` | The title's message IDs; `Acknowledge` lists IDs answered with an empty success |
 | `JoinReplies` | Reply codes for the join request, and whether a full game is refused |
 | `CancelLeavesRoom` | Leaving a game also leaves the private room |
@@ -60,7 +60,9 @@ A host that disconnects removes its game, as upstream did.
     `GameData`).
 - **Provides.**
   - `Discover`, for the discovery listener and the relay;
-  - `SameParty`, for characters.
+  - `SameParty`, for characters;
+  - `Lobbies` and `Occupies`, for the stats document: waiting games, and
+    started games while a member is signed in.
 
 ## Differences from upstream
 

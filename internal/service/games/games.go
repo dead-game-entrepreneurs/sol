@@ -9,14 +9,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dead-game-entrepreneurs/sol/internal/protocol/realm"
 	"github.com/dead-game-entrepreneurs/sol/internal/service"
 	"github.com/dead-game-entrepreneurs/sol/internal/service/login"
+	"github.com/dead-game-entrepreneurs/sol/internal/service/stats"
 )
 
 // Message IDs both titles share.
@@ -84,7 +87,11 @@ type Game struct {
 	Data        string
 	Description string
 	Attributes  [5]int8
-	removed     bool
+	// Info is the create request's game info text, for the codec's Stats.
+	Info string
+	// StartedAt is when the host started the game.
+	StartedAt time.Time
+	removed   bool
 }
 
 // Host is the game's owner, or nil.
@@ -122,10 +129,11 @@ type Listing struct {
 
 // Create is a decoded create request.
 type Create struct {
-	Name, Data string
-	Attributes [5]int8
-	LocalAddr  string
-	LocalPort  uint32
+	// Info is the game info text as sent, kept for the codec's Stats.
+	Name, Data, Info string
+	Attributes       [5]int8
+	LocalAddr        string
+	LocalPort        uint32
 }
 
 // Relay is the relay service as games uses it.
@@ -159,9 +167,11 @@ type Service struct {
 	rooms Rooms
 	relay Relay
 	games []*Game
-	next  uint32
-	keys  uint64
-	key   *service.Key[Player]
+	// started are games in progress while a member is still signed in.
+	started []*Game
+	next    uint32
+	keys    uint64
+	key     *service.Key[Player]
 }
 
 // New registers the title's game handlers. rooms may be nil.
@@ -331,7 +341,7 @@ func (g *Service) create(private bool) service.Handler {
 		}
 		g.next++
 		game := &Game{ID: g.next, Name: c.Name, Owner: u.Handle, Private: private, Max: MaxPlayers,
-			Data: c.Data, Attributes: c.Attributes}
+			Data: c.Data, Attributes: c.Attributes, Info: c.Info}
 		p.Game, p.Host, p.Observed = game, true, netip.AddrPort{}
 		if c.LocalAddr != "" {
 			p.LocalAddr, p.LocalPort = c.LocalAddr, c.LocalPort
@@ -595,13 +605,54 @@ func (g *Service) start(_ context.Context, s *service.Session, req *realm.Reques
 		return service.Keep, nil
 	}
 	game := g.Player(u).Game
-	game.State = Started
+	game.State, game.StartedAt = Started, g.rt.Now()
 	g.remove(game, "started")
+	g.started = append(g.pruneStarted(), game)
 	if g.rooms != nil {
 		g.rooms.ClosePrivate(game.Name)
 	}
 	s.Send(realm.Result(req, ReplySuccess))
 	return service.Keep, nil
+}
+
+// pruneStarted drops started games none of whose members is still signed in.
+func (g *Service) pruneStarted() []*Game {
+	g.started = slices.DeleteFunc(g.started, func(game *Game) bool {
+		return !slices.ContainsFunc(game.Members, func(p *Player) bool {
+			return p.Game == game && g.users.User(p.User.Session) == p.User
+		})
+	})
+	return g.started
+}
+
+// Lobbies lists every game, waiting or started, for the stats document. Call
+// it with Runtime.Mu held.
+func (g *Service) Lobbies() []stats.Lobby {
+	var out []stats.Lobby
+	for _, game := range slices.Concat(g.games, g.pruneStarted()) {
+		set := g.opts.Codec.Stats(game)
+		l := stats.Lobby{
+			ID: "game-" + strconv.FormatUint(uint64(game.ID), 10), State: stats.Waiting,
+			Players: game.Current, MaxPlayers: stats.Int(game.Max),
+			GameType: stats.Text(set.GameType), Map: stats.Text(set.Map),
+			Attributes: maps.Clone(set.Attributes),
+		}
+		if l.Attributes == nil {
+			l.Attributes = map[string]any{}
+		}
+		l.Attributes["kind"], l.Attributes["private"] = "game", game.Private
+		if game.State == Started {
+			l.State, l.StartedAt = stats.Playing, stats.Time(game.StartedAt)
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+// Occupies reports whether u is in a game Lobbies lists.
+func (g *Service) Occupies(u *login.User) bool {
+	game := service.State(u.Session, g.key).Game
+	return game != nil && (!game.removed || slices.Contains(g.started, game))
 }
 
 // GameDataSize is the shortest game data upstream accepts.

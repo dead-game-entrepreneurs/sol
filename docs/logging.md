@@ -21,7 +21,7 @@ like the database: keep them private. Never logged at any level:
 | `error` | A service failed or stopped: a listener died, the database was unreachable, a storage call failed |
 | `warn` | Something an operator should look at: a client dropped for not reading its replies, throttled authentication, refused connections (at most once per IP per minute), relay capacity exhausted, `direct` mode at startup |
 | `info` | One line per meaningful event (below), never one per packet |
-| `debug` | Packet flows: every frame header, ignored game data, room messages without text, discovery datagrams that matched nothing, every relay drop with its `reason`, held and flushed packets, learned paths, rewritten packets |
+| `debug` | Packet flows: every frame header, ignored game data, room messages without text, discovery datagrams that matched nothing, every relay drop with its `reason`, held and flushed packets, learned paths, rewritten packets, stats requests (`GET /api/v1/stats`) |
 
 Events at `info`:
 

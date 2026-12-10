@@ -34,17 +34,22 @@ Each item below names what to check. The detail is in the game's notes
    continues through the relay (local run). Check a whole game to its end.
 7. **Real credentials.** Whether any Champions of Norrath build sends
    credentials other than `foo`/`bar`.
+8. **Stage.** What the stage in a public game's `name [stage]` (0x0A)
+   holds, which the stats report as the map ([notes](games/norrath/network.md#stats)).
 
 ## Champions: Return to Arms
 
-8. **Mesh through the relay.** WELCOME and KNOWNPEERS through the relay;
+9. **Mesh through the relay.** WELCOME and KNOWNPEERS through the relay;
    guests connecting to each other.
-9. **Pending peers.** A guest with several pending peers attaching each
-   relayed connection to the right record.
-10. **Address order.** The order the client expects in 0x55 and 0x57 (break
+10. **Pending peers.** A guest with several pending peers attaching each
+    relayed connection to the right record.
+11. **Address order.** The order the client expects in 0x55 and 0x57 (break
     at 0x329440 and 0x329880).
-11. **Join success.** 0x5F follows the connection (local run); check it with
+12. **Join success.** 0x5F follows the connection (local run); check it with
     three or more players.
-12. **Accounts and characters.** Account creation, friends, rooms and
+13. **Accounts and characters.** Account creation, friends, rooms and
     character creation and saves work (local run). Still to check: private
     messages, and a save by the host for a guest, then a load.
+14. **Game settings.** What each of the five numbers in Return to Arms' game
+    info means (difficulty, mode, mission, arena kills, network save), so the
+    stats can name them ([notes](games/arms/network.md#stats)).

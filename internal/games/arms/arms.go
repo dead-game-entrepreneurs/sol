@@ -22,6 +22,7 @@ import (
 var Info = game.Info{
 	Slug:           "arms",
 	DisplayName:    "Champions: Return to Arms",
+	Platform:       "PS2",
 	RequestVersion: 6,
 	GatewayPort:    40810,
 	LobbyPort:      22010,
@@ -81,7 +82,7 @@ func (Codec) DecodeCreate(r *realm.Reader, private bool) (games.Create, error) {
 	info := r.UTF16()
 	r.U32()
 	r.U32()
-	c := games.Create{Data: info}
+	c := games.Create{Data: info, Info: info}
 	c.LocalAddr, c.LocalPort = r.UTF16(), r.U32()
 	c.Name, c.Attributes = ParseGameInfo(info)
 	return c, r.Err()
@@ -90,23 +91,55 @@ func (Codec) DecodeCreate(r *realm.Reader, private bool) (games.Create, error) {
 // ParseGameInfo splits "difficulty,mode,kills,mission,save|name"; the
 // attributes stay zero when the numbers do not parse.
 func ParseGameInfo(info string) (name string, attributes [5]int8) {
-	numbers, name, ok := strings.Cut(info, "|")
-	if !ok {
-		return "", attributes
+	name, attributes, _ = parseGameInfo(info)
+	return name, attributes
+}
+
+func parseGameInfo(info string) (name string, attributes [5]int8, ok bool) {
+	numbers, name, found := strings.Cut(info, "|")
+	if !found {
+		return "", attributes, false
 	}
 	fields := strings.Split(numbers, ",")
 	if len(fields) < len(attributes) {
-		return name, attributes
+		return name, attributes, false
 	}
 	var parsed [5]int8
 	for i := range parsed {
 		n, err := strconv.Atoi(strings.TrimSpace(fields[i]))
 		if err != nil {
-			return name, attributes
+			return name, attributes, false
 		}
 		parsed[i] = int8(n)
 	}
-	return name, parsed
+	return name, parsed, true
+}
+
+// Game info attributes in order, named as upstream's GameSession stores them.
+const (
+	attrDifficulty = iota
+	attrMode
+	attrArenaKills
+	attrMission
+	attrNetworkSave
+)
+
+// Stats gives a public game's raw attributes; what their values mean in game
+// is not known (docs/games/arms/network.md#stats).
+func (Codec) Stats(g *games.Game) games.Settings {
+	_, a, ok := parseGameInfo(g.Info)
+	if g.Private || !ok {
+		return games.Settings{}
+	}
+	return games.Settings{
+		GameType: "mode " + strconv.Itoa(int(a[attrMode])),
+		Map:      "mission " + strconv.Itoa(int(a[attrMission])),
+		Attributes: map[string]any{
+			"difficulty":       int(a[attrDifficulty]),
+			"arena_kill_count": int(a[attrArenaKills]),
+			"network_save":     int(a[attrNetworkSave]),
+		},
+	}
 }
 
 func (Codec) DecodeJoin(r *realm.Reader) (uint32, string, uint32, error) {

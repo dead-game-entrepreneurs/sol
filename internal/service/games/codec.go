@@ -47,4 +47,14 @@ type Codec interface {
 	EncodeMatch(w *realm.Writer, list []Listing)
 	// RequestConnect is the notice telling a host where a joiner is.
 	RequestConnect(joiner View) *realm.Writer
+	// Stats decodes a game's public settings for the stats document; never
+	// names or addresses (docs/stats-api.md, the title's "Stats" notes).
+	Stats(game *Game) Settings
+}
+
+// Settings are a game's public settings. Empty text means unknown; attribute
+// keys are snake_case, values strings, numbers or booleans.
+type Settings struct {
+	GameType, Map string
+	Attributes    map[string]any
 }

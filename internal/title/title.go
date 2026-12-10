@@ -17,6 +17,7 @@ import (
 	"github.com/dead-game-entrepreneurs/sol/internal/service/relay"
 	"github.com/dead-game-entrepreneurs/sol/internal/service/rooms"
 	"github.com/dead-game-entrepreneurs/sol/internal/service/social"
+	"github.com/dead-game-entrepreneurs/sol/internal/service/stats"
 	"github.com/dead-game-entrepreneurs/sol/internal/storage"
 )
 
@@ -134,4 +135,15 @@ func (t *Runtime) Names() []string {
 		names = append(names, "characters")
 	}
 	return names
+}
+
+// Stats snapshots the title for the stats document: its rooms and games are
+// its lobbies. Call it with RT.Mu held.
+func (t *Runtime) Stats() stats.Title {
+	var sources []stats.Source
+	if t.Rooms != nil {
+		sources = append(sources, t.Rooms)
+	}
+	sources = append(sources, t.Games)
+	return stats.Collect(t.RT.Info, t.Login, sources...)
 }

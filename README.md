@@ -90,7 +90,8 @@ For each enabled game, open its ports on the server (defaults; see
 | `norrath` | 40800-40807 (gateway), 22000 (lobby) | 22001 (discovery), relay 22100-22199 |
 | `arms` | 40810-40817 (gateway), 22010 (lobby) | 22011 (discovery), relay 22200-22299 |
 
-The health listener and PostgreSQL stay on loopback. **Players open nothing.**
+The health and stats listener (`/healthz`, [`/api/v1/stats`](docs/stats-api.md))
+and PostgreSQL stay on loopback. **Players open nothing.**
 
 ### Relay
 

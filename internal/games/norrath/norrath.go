@@ -25,6 +25,7 @@ import (
 var Info = game.Info{
 	Slug:           "norrath",
 	DisplayName:    "Champions of Norrath",
+	Platform:       "PS2",
 	RequestVersion: 2,
 	GatewayPort:    40800,
 	LobbyPort:      22000,
@@ -75,11 +76,23 @@ func (Codec) DecodeCreate(r *realm.Reader, private bool) (games.Create, error) {
 	r.U32()
 	r.U32()
 	r.U32()
-	name, stage := NameAndStage(r.UTF16())
+	info := r.UTF16()
+	name, stage := NameAndStage(info)
 	if name == "" {
 		return games.Create{}, r.Err()
 	}
-	return games.Create{Name: name + " [" + stage + "]"}, r.Err()
+	return games.Create{Name: name + " [" + stage + "]", Info: info}, r.Err()
+}
+
+// Stats gives a public game's stage as its map, only when the game info is
+// exactly "name [stage]" (docs/games/norrath/network.md#stats).
+func (Codec) Stats(g *games.Game) games.Settings {
+	info := g.Info
+	if g.Private || strings.Count(info, "[") != 1 || strings.Count(info, "]") != 1 || !strings.HasSuffix(info, "]") {
+		return games.Settings{}
+	}
+	_, stage := NameAndStage(info)
+	return games.Settings{Map: strings.TrimSpace(stage)}
 }
 
 // NameAndStage splits "name [stage]" (upstream ParseNameAndStage).
