@@ -267,3 +267,45 @@ func TestStatsSchemaRefusesNamesAndBadFields(t *testing.T) {
 	require.Error(t, valid(fmt.Sprintf(doc, "yesterday", "")))
 	require.Error(t, valid(strings.Replace(fmt.Sprintf(doc, "2026-12-10T15:43:00Z", ""), `"players":1,`, "", 1)))
 }
+
+func createArmsGame(t *testing.T, c *realmtest.Client, info string) {
+	reply, _ := c.Call(0x54, func(w *realm.Writer) {
+		c.Session(w)
+		w.U16(0)
+		w.U32(0)
+		w.U32(0)
+		w.U32(0)
+		w.UTF16(info)
+		w.U32(0)
+		w.U32(0)
+		w.UTF16(lan)
+		w.U32(4001)
+	})
+	require.EqualValues(t, 0, reply)
+}
+
+// A logout and a new login on the same connection is a new player: the old
+// started game goes, and the new one counts its host.
+func TestStatsAfterReloginOnOneConnection(t *testing.T) {
+	titles := start(t)
+	a := titles["arms"]
+	c := account(t, a, "127.0.0.2", "aria-login", "Aria")
+	createArmsGame(t, c, "1,2,5,3,1|Ruins Run")
+	reply, _ := c.Call(0x23, c.Session)
+	require.EqualValues(t, 0, reply)
+	reply, _ = c.Call(0x17, c.Session)
+	require.EqualValues(t, 0, reply)
+	require.EqualValues(t, 0, c.Login("aria-login", "secret1"))
+	createArmsGame(t, c, "0,1,0,2,0|Second Run")
+	reply, _ = c.Call(0x23, c.Session)
+	require.EqualValues(t, 0, reply)
+
+	doc, _ := fetch(t, a)
+	g := doc.Games[1]
+	require.Equal(t, 1, g.PlayersInLobbies)
+	games := lobbies(g, "game")
+	require.Len(t, games, 1, "only the new login's game")
+	require.Equal(t, "game-2", games[0].ID)
+	require.Equal(t, stats.Playing, games[0].State)
+	require.Equal(t, 1, games[0].Players)
+}

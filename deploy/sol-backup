@@ -8,6 +8,11 @@ mkdir -p "$base/backups"
 chmod 700 "$base/backups"
 exec 9>"$base/shared/backup.lock"
 flock -n 9 || exit 0
+# The marker means a failed deployment or a database move is pending: back up after it.
+if [[ -e $base/shared/recovery-required ]]; then
+  echo "Recovery pending; not backing up: $(cat "$base/shared/recovery-required")"
+  exit 0
+fi
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 staging=$(mktemp -d "$base/backups/.partial.XXXXXXXX")
 trap 'rm -rf -- "$staging"' EXIT

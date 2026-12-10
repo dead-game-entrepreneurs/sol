@@ -175,7 +175,8 @@ shared/compose.local.yaml, bin/sol, bin/backup, backups/}`:
   Use it instead of bare `docker compose`.
 - [`bin/backup`](../deploy/sol-backup) takes a verified `pg_dump` into
   `backups/<timestamp>/sol.dump` and keeps the fourteen newest, from the
-  bundled database or through `pg-client` from an external one. A daily cron
+  bundled database or through `pg-client` from an external one. It skips its
+  run while `shared/recovery-required` exists. A daily cron
   entry runs it, logging to `shared/backup.log`.
 - `shared/compose.local.yaml` holds host-only Compose overrides. Production
   logs at `debug` (`SOL_LOG_LEVEL=debug`), so it raises the game service's
@@ -238,9 +239,10 @@ login role that owns it; nothing else on the server is shared, and Sol's
    removes it) and the `sol-postgres` volume stays until you delete it.
 
    On a host with [automatic deployment](#automatic-deployment), use `bin/sol`
-   and keep deployments out of the move: hold the deploy lock for the whole
-   move, and write the recovery marker first, so an interrupted move still
-   blocks deployments until you finish it:
+   and keep deployments and backups out of the move: hold the deploy lock for
+   the whole move, and write the recovery marker first, so an interrupted move
+   still blocks deployments, and `bin/backup` skips its run, until you finish
+   it:
 
    ```sh
    cd ~/sol-service && exec 9>shared/deployment.lock && flock 9

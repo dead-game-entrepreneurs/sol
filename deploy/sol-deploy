@@ -12,13 +12,13 @@ if [[ $command != "deploy $revision" || ! $revision =~ ^[0-9a-f]{40}$ ]]; then
 fi
 
 umask 077
-# An env file without COMPOSE_PROFILES predates the postgres profile: keep the
-# bundled database (docs/deployment.md#using-an-external-postgresql).
+exec 9>"$base/shared/deployment.lock"
+flock 9
+# An env file without COMPOSE_PROFILES predates the postgres profile: keep the bundled database
+# (docs/deployment.md#using-an-external-postgresql). Read under the lock, after any move.
 if ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?COMPOSE_PROFILES[[:space:]]*[=:]' "$base/shared/.env"; then
   export COMPOSE_PROFILES=${COMPOSE_PROFILES-postgres}
 fi
-exec 9>"$base/shared/deployment.lock"
-flock 9
 # A failed deployment that may have migrated the database leaves this marker naming its
 # pre-deploy dump; nothing deploys until an operator restores it and removes the marker
 # (docs/deployment.md#automatic-deployment).
