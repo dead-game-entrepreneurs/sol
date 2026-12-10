@@ -33,12 +33,18 @@ func TestFrameRoundTrip(t *testing.T) {
 }
 
 func TestFrameBounds(t *testing.T) {
-	for _, size := range []uint32{0, 4, 13, realm.MaxFrame + 1} {
+	for _, size := range []uint32{0, 3, 5, 13, realm.MaxFrame + 1} {
 		var b [4]byte
 		binary.BigEndian.PutUint32(b[:], size)
 		_, err := realm.ReadFrame(bytes.NewReader(append(b[:], make([]byte, 64)...)), realm.MaxFrame)
 		require.ErrorIs(t, err, realm.ErrFrameSize, "size %d", size)
 	}
+}
+
+func TestEmptyKeepAliveFrame(t *testing.T) {
+	body, err := realm.ReadFrame(bytes.NewReader(realm.Frame(nil)), realm.MaxFrame)
+	require.NoError(t, err)
+	require.Empty(t, body)
 }
 
 func TestEncryptedStringLayout(t *testing.T) {

@@ -4,7 +4,7 @@ Package `internal/service/discovery`. Index: [services](README.md).
 
 ## Role
 
-Each title has one UDP discovery port (Norrath 40901, Return to Arms 40911
+Each title has one UDP discovery port (Norrath 22001, Return to Arms 22011
 by default). A client sends its discovery datagram from its game socket to
 the endpoint the server named in the create or join result: u32 0x20, then
 its encrypted session ID.

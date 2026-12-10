@@ -404,11 +404,11 @@ func (g *Service) match(_ context.Context, s *service.Session, req *realm.Reques
 	if u := g.users.User(s); u != nil {
 		viewer = g.Player(u)
 	} else if g.opts.MatchNeedsLogin {
-		s.Log.Info("game list refused", "reason", "not-signed-in")
+		s.Log.Debug("empty game list", "reason", "not-signed-in")
 		w := realm.Result(req, ReplySuccess)
 		g.opts.Codec.EncodeMatch(w, nil)
 		s.Send(w)
-		return service.Close, nil
+		return service.Keep, nil
 	}
 	var list []Listing
 	for _, game := range g.games {

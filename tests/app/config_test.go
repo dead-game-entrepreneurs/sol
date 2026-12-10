@@ -40,12 +40,12 @@ func TestDefaults(t *testing.T) {
 	n := c.Games[0]
 	require.Equal(t, "norrath", n.Info.Slug)
 	require.Equal(t, []int{40800, 40801, 40802, 40803, 40804, 40805, 40806, 40807}, n.GatewayPorts())
-	require.Equal(t, 40900, n.Info.LobbyPort)
-	require.Equal(t, 40901, n.Info.DiscoveryPort)
-	require.Equal(t, 41000, n.RelayFirst)
-	require.Equal(t, 41099, n.RelayLast)
+	require.Equal(t, 22000, n.Info.LobbyPort)
+	require.Equal(t, 22001, n.Info.DiscoveryPort)
+	require.Equal(t, 22100, n.RelayFirst)
+	require.Equal(t, 22199, n.RelayLast)
 	require.Equal(t, "", n.RelayMode, "unset: the title default (forced relay)")
-	require.Equal(t, 41100, c.Games[1].RelayFirst)
+	require.Equal(t, 22200, c.Games[1].RelayFirst)
 }
 
 func TestOverrides(t *testing.T) {
@@ -72,10 +72,10 @@ func TestRejects(t *testing.T) {
 	for name, extra := range map[string]map[string]string{
 		"unknown game":       {"SOL_GAMES": "xiii"},
 		"bad mode":           {"SOL_NORRATH_RELAY_MODE": "sometimes"},
-		"overlapping ports":  {"SOL_ARMS_LOBBY_PORT": "40900"},
-		"pool overlap":       {"SOL_ARMS_RELAY_FIRST_PORT": "41050", "SOL_ARMS_RELAY_LAST_PORT": "41060"},
+		"overlapping ports":  {"SOL_ARMS_LOBBY_PORT": "22000"},
+		"pool overlap":       {"SOL_ARMS_RELAY_FIRST_PORT": "22150", "SOL_ARMS_RELAY_LAST_PORT": "22160"},
 		"pool too large":     {"SOL_NORRATH_RELAY_LAST_PORT": "41500"},
-		"gateway over lobby": {"SOL_NORRATH_GATEWAY_PORT": "40895"},
+		"gateway over lobby": {"SOL_NORRATH_GATEWAY_PORT": "21995"},
 		"wildcard advertise": {"SOL_ADVERTISE_IP": "0.0.0.0"},
 		"bad log level":      {"SOL_LOG_LEVEL": "loud"},
 		"bad network":        {"SOL_ALLOWED_CIDRS": "192.0.2.1/24"},

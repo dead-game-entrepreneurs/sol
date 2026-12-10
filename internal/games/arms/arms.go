@@ -24,9 +24,9 @@ var Info = game.Info{
 	DisplayName:    "Champions: Return to Arms",
 	RequestVersion: 6,
 	GatewayPort:    40810,
-	LobbyPort:      40910,
-	DiscoveryPort:  40911,
-	RelayPool:      [2]int{41100, 41199},
+	LobbyPort:      22010,
+	DiscoveryPort:  22011,
+	RelayPool:      [2]int{22200, 22299},
 	Rules: "Welcome to Sol, a revival server for Champions: Return to Arms.\n\n" +
 		"Network support is a work in progress\nand can not guarantee stability.\n\n" +
 		"[IMPORTANT]:\nOnline character saves may be unstable.\nUse them at your own risk.\n",

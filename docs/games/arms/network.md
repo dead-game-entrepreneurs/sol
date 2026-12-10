@@ -8,9 +8,37 @@ The labels are the same as in the Norrath notes:
 - **[upstream]**: read from the Champions Reborn Server source.
 - **[client]**: read from the disc in Ghidra, with the client address.
 - **[test]**: shown by Sol's loopback tests.
+- **[run]**: observed against Sol with real clients (see [local run](#local-run-2026-12-10)).
 - **[candidate]**: not yet confirmed.
 
-No retail or PCSX2 run has been made against Sol yet.
+## Local run, 2026-12-10
+
+Two clients on one LAN, a PCSX2 host on the machine running Sol and a joiner on
+another machine, forced relay **[run]**:
+
+- **Gateway.** Both clients dialled gateway port 40810, then the lobby.
+- **Login-screen traffic.** About 9-11 s after connecting, still on the login
+  or account screen, the client sends either an empty frame (length 4, no
+  header) or a game-list request (0x55).
+  - Upstream skips empty frames; Sol first refused them and closed the
+    connection.
+  - Upstream closes a connection that asks for the list before signing in,
+    so a player who took longer than about 9 s to type their account was
+    disconnected. Sol now answers with an empty list and keeps the
+    connection ([TestLoginScreenTraffic](../../../tests/games/arms/arms_test.go)).
+- **Lobby.** Account creation (0x06), login, rooms, room messages and adding a
+  friend worked.
+- **Characters.** Each player created a network character (0x58 chunks, 0x5D
+  metadata), and both saved again (0x5E, 0x5D) after the game started.
+- **Hosting and joining.** The guest's discovery datagram reached the host's
+  relay port, and the guest sent join success (0x5F) about one second after
+  the join started, so 0x5F does follow the connection. The lobby connections
+  stay open during play, unlike Champions of Norrath.
+- **Game ports.** The two clients used UDP 4001 and 4002, inside the reported
+  4000-4004.
+- **Game phase.** Relayed traffic in both directions, 512-byte datagrams, and
+  both players reached the game. Only two players, so guest-to-guest
+  connections and the inbound-matching-by-IP risk were not exercised.
 
 ## Sign-in and accounts
 
@@ -18,7 +46,7 @@ No retail or PCSX2 run has been made against Sol yet.
   Champions of Norrath **[client: string in SLUS_209.73]**. It connects to a
   gateway on TCP 40810-40817 **[upstream]**.
 - **Gateway result.** Message 0x43 returns the lobby address as a
-  length-prefixed string plus a u32 port (40910 by default) **[upstream]**.
+  length-prefixed string plus a u32 port **[upstream]**: Sol's lobby port, 22010 by default (upstream used 40910).
 - **Account creation (0x06).** The request carries name, password, e-mail
   address, date of birth and chat handle as encrypted UTF-16
   **[upstream: RequestCreateAccount]**.
@@ -175,8 +203,9 @@ timeouts a failure signal, but neither is confirmed on a client.
    the right records (see [limits](#limits-and-risks)).
 3. The wire order the client expects in 0x55 and 0x57 (break at 0x329440 and
    0x329880).
-4. Whether the client sends 0x5F after WELCOME.
-5. Account creation, login, friends, messages, chat rooms and a network
-   character save and load on a real client.
+4. Whether 0x5F follows WELCOME with three or more players (it follows the
+   connection with two **[run]**).
+5. Private messages, and a network character saved by the host for a guest
+   and then loaded. Accounts, login, friends, rooms and saves work **[run]**.
 6. Whether UdpLibrary encrypts or checksums its packets (only relevant if a
    future rewrite is needed).

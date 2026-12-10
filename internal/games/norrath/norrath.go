@@ -27,9 +27,9 @@ var Info = game.Info{
 	DisplayName:    "Champions of Norrath",
 	RequestVersion: 2,
 	GatewayPort:    40800,
-	LobbyPort:      40900,
-	DiscoveryPort:  40901,
-	RelayPool:      [2]int{41000, 41099},
+	LobbyPort:      22000,
+	DiscoveryPort:  22001,
+	RelayPool:      [2]int{22100, 22199},
 	Rules: "Welcome to Sol, a revival server for Champions of Norrath.\n\n" +
 		"This server is in development\nand may not be fully functional.\n\n",
 }

@@ -12,5 +12,5 @@ COPY --from=build /out/sol /
 COPY --from=build /out/Go-LICENSE.txt /licenses/Go-LICENSE.txt
 COPY LICENSE THIRD_PARTY_NOTICES.md /licenses/
 USER 10001:10001
-EXPOSE 40800-40817/tcp 40900/tcp 40910/tcp 40901/udp 40911/udp 41000-41199/udp
+EXPOSE 40800-40817/tcp 22000/tcp 22010/tcp 22001/udp 22011/udp 22100-22299/udp
 ENTRYPOINT ["/sol"]

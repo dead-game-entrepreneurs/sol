@@ -68,6 +68,10 @@ left out and what Sol does differently on purpose.
 - **Return to Arms attributes.** These are parsed into the game; upstream
   stored zeros.
 - **Discovery port.** Each title has its own (upstream shared 10101).
+- **Game list before login (Return to Arms).** Sol answers 0x55 from a
+  connection that has not signed in with an empty list; upstream closed the
+  connection, which the client's login-screen traffic triggers
+  ([notes](games/arms/network.md#local-run-2026-12-10)).
 - **Statistics.** Realm statistics count signed-in users of the title.
   Upstream counted every connection of both titles.
 

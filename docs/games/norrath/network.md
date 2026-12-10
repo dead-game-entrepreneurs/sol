@@ -10,10 +10,33 @@ Every claim carries one of these labels:
 - **[client]**: read from the disc's code in Ghidra, with the client address.
 - **[test]**: shown by Sol's tests over loopback with simulated NATs (not a
   real console).
+- **[run]**: observed against Sol with real clients (see [local run](#local-run-2026-12-10)).
 - **[candidate]**: not yet confirmed; the PCSX2 or retail check that would
   settle it is listed under [still to test](#still-to-test).
 
-No retail or PCSX2 run has been made against Sol yet.
+One local run has been made against Sol; no internet or carrier-grade NAT run
+yet.
+
+## Local run, 2026-12-10
+
+Two clients on one LAN, a PCSX2 host on the machine running Sol and a joiner on
+another machine, forced relay, anonymous `foo` logins **[run]**:
+
+- **Gateway.** Both clients dialled gateway port 40801, then the lobby.
+- **Lobby handshake.** The host's type-7 pings were 256 bytes and the joiner's
+  pings 108 (0x6C) bytes, about two a second each way through the relay.
+- **Start packet.** The host sent the type-9 packet about every 0.5 s; the
+  rewritten copies were accepted and both players reached Kelethin.
+- **Leaving the lobby.** Both clients closed the lobby connection within 5 s
+  of the start; play continued through the relay.
+- **Game phase.** About 30 datagrams a second each way; the sampled ones were
+  40 bytes, so 512 bytes is not a fixed size.
+- **Relay on the host's address.** With the relay on the host's own IP, the
+  handshake failed: the joiner's pings arrived but the host never answered
+  them, and the joiner gave up ("game cannot be found"). Moving the relay to a
+  second address fixed it. This confirms the
+  [relay on a player's address](#limits) limit; Sol now logs a warning
+  when it sees it.
 
 ## Sign-in
 
@@ -22,7 +45,7 @@ No retail or PCSX2 run has been made against Sol yet.
   40800-40807 **[upstream: LobbyServer::Start]**. Which of the eight it picks
   is a **[candidate]**.
 - **Gateway.** The client sends message 0x43 and gets the lobby address as a
-  NUL-terminated string plus a u32 port (40900 by default) **[upstream]**.
+  NUL-terminated string plus a u32 port **[upstream]**: Sol's lobby port, 22000 by default (upstream used 40900).
 - **Login.** The client logs in with message 0x16, sending `foo` / `bar` as
   encrypted UTF-16 **[upstream: RequestLogin::ProcessLoginCON]**.
   - Sol signs that pair in anonymously.
@@ -77,7 +100,7 @@ forwarding after the lobby connection closes
 - **Game phase.** The game phase opens its own socket, also on port 3000
   (`netStartNetworkGameInit` 0x12cf60, `netDoNewLaunch` 0x12d790)
   **[client]**.
-- **Game packets.** These are 512 bytes: a u32 sender index, a u32 type, then
+- **Game packets.** These are up to 512 bytes (40 observed **[run]**): a u32 sender index, a u32 type, then
   data **[client: peerMsg 0x135508]**.
 
 ### Topology
@@ -256,17 +279,20 @@ upstream behavior for LAN testing only.
   new port, cannot be told apart. Their datagrams are dropped
   (`ambiguous-source`).
 - **Relay on a player's address.** A player whose public address is the
-  relay's own address would trip the same-network check. Give the relay its
-  own address (`SOL_RELAY_ADVERTISE_IP`).
+  relay's own address trips the same-network check, and the host never
+  answers relayed joiners **[run]**. Give the relay its own address
+  (`SOL_RELAY_ADVERTISE_IP`). Sol logs `player shares the relay address`
+  when it happens. This matters for a server hosted on a home connection
+  that its own household also plays from.
 
 ## Still to test
 
 These are also collected in [retail and PCSX2 tests](../../retail-tests.md).
 
-1. A relayed four-player game end to end on PCSX2 or retail consoles,
-   including one player behind carrier-grade NAT.
-2. A capture of the type-9 start packet on the wire, to confirm the layout
-   and that the rewritten packet is accepted.
+1. A relayed game over the internet, then with four players including one
+   behind carrier-grade NAT. Two players on one LAN work **[run]**.
+2. A capture of the type-9 start packet on the wire, to confirm the layout.
+   The rewritten packet is accepted **[run]**.
 3. Whether any real packet reaches a guest before the relayed one and locks
    a peer's address (see [limits](#limits)).
 4. Which gateway port the client picks, and whether it tries others on

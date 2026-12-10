@@ -46,6 +46,19 @@ func endpoint(t *testing.T, ip string, port uint32) netip.AddrPort {
 	return netip.AddrPortFrom(addr, uint16(port))
 }
 
+// The client sends empty frames and asks for the game list (0x55) while still
+// on the login screen; both must leave the connection open (local run).
+func TestLoginScreenTraffic(t *testing.T) {
+	tt := start(t, storage.NewMemory())
+	c := tt.Dial(t, "127.0.0.2")
+	c.KeepAlive()
+	reply, list := c.Call(0x55, nil)
+	require.EqualValues(t, 0, reply)
+	require.EqualValues(t, 0, list.U32(), "no games before signing in")
+	c.KeepAlive()
+	require.EqualValues(t, 0, c.CreateAccount("valeria", "secret1", "Valeria"))
+}
+
 func TestAccountsAreShared(t *testing.T) {
 	store := storage.NewMemory()
 	tt := start(t, store)

@@ -47,6 +47,13 @@ func Dial(t testing.TB, local netip.Addr, server netip.AddrPort, version uint32)
 	return &Client{t: t, conn: conn, version: version}
 }
 
+// KeepAlive sends an empty frame, as Return to Arms does while idle.
+func (c *Client) KeepAlive() {
+	c.t.Helper()
+	_, err := c.conn.Write(realm.Frame(nil))
+	require.NoError(c.t, err)
+}
+
 // Close ends the connection.
 func (c *Client) Close() { c.conn.Close() }
 

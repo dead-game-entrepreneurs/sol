@@ -18,18 +18,19 @@ const MaxFrame = 2048
 // RequestHeaderSize is a request's message ID, track ID and version.
 const RequestHeaderSize = 10
 
-// ErrFrameSize reports a frame length outside 4+RequestHeaderSize..max.
+// ErrFrameSize reports a frame length other than 4 (an empty keep-alive) or
+// 4+RequestHeaderSize..max.
 var ErrFrameSize = errors.New("realm: frame size out of range")
 
 // ReadFrame reads one frame and returns its body (the bytes after the
-// 4-byte big-endian length, which counts itself).
+// 4-byte big-endian length, which counts itself); a keep-alive's body is empty.
 func ReadFrame(r io.Reader, max int) ([]byte, error) {
 	var prefix [4]byte
 	if _, err := io.ReadFull(r, prefix[:]); err != nil {
 		return nil, err
 	}
 	size := int(binary.BigEndian.Uint32(prefix[:]))
-	if size < 4+RequestHeaderSize || size > max {
+	if (size != 4 && size < 4+RequestHeaderSize) || size > max {
 		return nil, fmt.Errorf("%w: %d", ErrFrameSize, size)
 	}
 	body := make([]byte, size-4)
