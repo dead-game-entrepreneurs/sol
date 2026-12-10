@@ -1,0 +1,118 @@
+# Working on Sol
+
+Sol revives SOE's realm lobby server for unmodified game clients: Champions
+of Norrath and Champions: Return to Arms (PS2). It is a Go port of
+Champions Reborn Server (AGPLv3) with a relay added. One server runs every
+title; each title composes shared services (gateway, login, social, rooms,
+games, discovery, characters, relay) and supplies small codecs.
+
+Read these before changing wire behavior:
+
+- the [README](README.md) and [architecture](docs/architecture.md);
+- the [service page](docs/services/README.md);
+- the title's notes under `docs/games/<slug>/`;
+- [what was ported](docs/upstream.md).
+
+## Where code goes
+
+| Path | Owns |
+| --- | --- |
+| `cmd/sol` | Process entry point; `definitions()` registers every title |
+| `internal/app` | `SOL_*` configuration, connection admission, JSON logging |
+| `internal/server` | One runtime per enabled title: relay mode, gateway, lobby and discovery listeners, health |
+| `internal/service` | Framework: `Runtime` and `Runtime.Mu`, `Session`, dispatch, the bounded outbox |
+| `internal/service/<name>` | Shared service behavior and its options or codec interface |
+| `internal/title` | `Definition`, `Services`, `Connectivity` and `Assemble` (build order) |
+| `internal/game` | `game.Info` |
+| `internal/games/<slug>` | A title's identity, composition, codecs, relay codec and policy |
+| `internal/protocol/realm` | Framing, string encodings, AES-ECB, RLEZ, the discovery datagram |
+| `internal/storage` | Store interfaces, the PostgreSQL and memory stores, embedded migrations |
+| `tests/` | Public-API suites mirroring the source path; harnesses in `tests/support` (`titletest`, `realmtest`, `nattest`) |
+| `tools/` | The publication audit |
+
+Rules for placing code:
+
+- **Shared vs title.** Shared behavior belongs in `internal/service/<name>`;
+  title wire formats and policy belong in `internal/games/<slug>`. A shared
+  service never checks a title's slug: add an option or a codec hook instead.
+- **Dependencies.** Services depend on each other through small
+  consumer-side interfaces.
+- **Locking.** State is guarded by `Runtime.Mu`, released only around storage
+  calls (`Session.Storage`, `Session.Unlocked`) and socket writes.
+- **Adding a title.** Follow [Adding a title](docs/architecture.md#adding-a-title).
+
+## Work from client evidence
+
+1. Identify the title, region, disc serial and menu action. Trace the path
+   through the client and the server before editing either side.
+2. Establish wire behavior from the upstream source, Ghidra, the PCSX2
+   debugger, a redacted capture or a retail test.
+   - Cite client addresses and retail runs in the title's notes.
+   - Label each claim as read from upstream code, read from client code,
+     observed in a retail or PCSX2 run, or still a candidate.
+   - Add anything unconfirmed to [docs/retail-tests.md](docs/retail-tests.md).
+3. Reproduce the problem over the wire with `tests/support/titletest` and
+   `realmtest`, and add a focused regression case. Use synthetic accounts and
+   frames.
+
+### Connectivity changes
+
+Changing a game's connectivity (peer handoff, discovery, relay) needs a
+relay assessment in the pull request or `docs/games/<slug>/`.
+
+- **Defaults.** Peer-hosted titles have a relay codec and default to forced
+  relay.
+- **Adaptive.** Declare an adaptive mode only with its failure and success
+  signals and evidence documented, including working-direct and
+  blocked-direct outcomes. None is declared today.
+- **Direct.** `direct` is an operator override for LAN testing, never a
+  default.
+- **What to document.** Endpoints a client compares with its own address
+  (`games.Options.OwnPublicAddress`) and addresses inside game datagrams
+  (`relay.PacketRewriter`) need client evidence.
+- **NAT tests.** Test with `tests/support/nattest`.
+
+See the [relay service](docs/services/relay.md).
+
+## Verify
+
+`scripts/go` runs the Go version pinned in [go.mod](go.mod) in Docker. CI
+(`.github/workflows/ci.yml`) runs the equivalent of:
+
+```sh
+scripts/go fmt ./...
+scripts/go vet ./...
+scripts/go mod tidy -diff
+scripts/go test ./...
+scripts/test-postgres -race ./...   # disposable PostgreSQL
+python3 tools/publication_audit.py --git
+python3 -m unittest discover -s tools -p 'test_*.py'
+```
+
+`scripts/go test -race` needs cgo; use `scripts/test-postgres` or set
+`SOL_GO_IMAGE=golang:1.27.4`. The audit's `--git` mode reads only tracked and
+staged files, so `git add` new files first. No automatic deployment exists
+yet ([deployment](docs/deployment.md#automatic-deployment)).
+
+## Docs, logs and publication
+
+- **Comments.** Keep handwritten code comments to two lines. Put protocol
+  rationale in `docs/games/<slug>/` and link to it.
+- **Settings.** Update `.env.example`, `compose.yaml`, `docs/ports.md` and the
+  README together when a setting or port changes.
+- **Logging.** Follow [docs/logging.md](docs/logging.md):
+  - client IPs and account names are logged on purpose;
+  - passwords, session IDs, message text, e-mail addresses and character
+    data never are;
+  - one `info` line per meaningful event, packet flows at `debug`.
+- **Addresses in docs and tests.** Docs, tests and fixtures use only
+  documentation addresses (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24) and
+  loopback. The audit rejects other IPv4 addresses, email addresses,
+  home-directory paths and key material.
+- **Never commit:**
+  - `.env` files or credentials;
+  - database dumps or logs;
+  - captures;
+  - disc images, extracted game code or decompiler output.
+
+  See the [publication boundary](docs/deployment.md#publication-boundary).
