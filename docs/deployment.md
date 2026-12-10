@@ -80,7 +80,7 @@ convert changes nothing:
 
 ```sh
 docker compose stop game-service
-docker compose run --rm --no-deps -T pg-client sh -c 'pg_restore --no-owner -f /tmp/restore.sql && { echo "DROP OWNED BY CURRENT_USER;"; cat /tmp/restore.sql; } | psql -1 -q -v ON_ERROR_STOP=1 -d "$SOL_DATABASE_URL"' < sol-backup.dump
+docker compose run --rm --no-deps -T pg-client sh -c 'pg_restore --no-owner -f /tmp/restore.sql && psql -1 -q -v ON_ERROR_STOP=1 -d "$SOL_DATABASE_URL" -c "DROP OWNED BY CURRENT_USER" -f /tmp/restore.sql' < sol-backup.dump
 docker compose start game-service
 ```
 
@@ -157,7 +157,7 @@ With an external database, replace the `dropdb`, `createdb` and `pg_restore`
 lines with:
 
 ```sh
-bin/sol run --rm --no-deps -T pg-client sh -c 'pg_restore --no-owner -f /tmp/restore.sql && { echo "DROP OWNED BY CURRENT_USER;"; cat /tmp/restore.sql; } | psql -1 -q -v ON_ERROR_STOP=1 -d "$SOL_DATABASE_URL"' \
+bin/sol run --rm --no-deps -T pg-client sh -c 'pg_restore --no-owner -f /tmp/restore.sql && psql -1 -q -v ON_ERROR_STOP=1 -d "$SOL_DATABASE_URL" -c "DROP OWNED BY CURRENT_USER" -f /tmp/restore.sql' \
   < backups/pre-deploy-<timestamp>-<revision>/sol.dump
 ```
 
@@ -236,6 +236,18 @@ login role that owns it; nothing else on the server is shared, and Sol's
    external-database restore command, then `docker compose up -d`. The old
    container stays stopped (`docker compose --profile postgres rm postgres`
    removes it) and the `sol-postgres` volume stays until you delete it.
+
+   On a host with [automatic deployment](#automatic-deployment), use `bin/sol`
+   and keep deployments out of the move: hold the deploy lock for the whole
+   move, and write the recovery marker first, so an interrupted move still
+   blocks deployments until you finish it:
+
+   ```sh
+   cd ~/sol-service && exec 9>shared/deployment.lock && flock 9
+   echo 'moving to an external PostgreSQL' > shared/recovery-required
+   # ... the move above, with bin/sol ...
+   rm -f shared/recovery-required   # once Sol is healthy on the new database
+   ```
 
 Backups, the deploy script's pre-deploy dump and the recovery steps all work
 in this mode through the `pg-client` service, as the game service's role. CI

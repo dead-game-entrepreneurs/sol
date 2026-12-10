@@ -620,8 +620,8 @@ func (g *Service) start(_ context.Context, s *service.Session, req *realm.Reques
 func (g *Service) attached() map[*Game]int {
 	n := map[*Game]int{}
 	for _, u := range g.users.All() {
-		if game := service.State(u.Session, g.key).Game; game != nil {
-			n[game]++
+		if p := service.State(u.Session, g.key); p.Game != nil && p.User == u {
+			n[p.Game]++
 		}
 	}
 	return n
@@ -660,8 +660,8 @@ func (g *Service) Lobbies() []stats.Lobby {
 
 // Occupies reports whether u is in a game Lobbies lists.
 func (g *Service) Occupies(u *login.User) bool {
-	game := service.State(u.Session, g.key).Game
-	return game != nil && (!game.removed || slices.Contains(g.started, game))
+	p := service.State(u.Session, g.key)
+	return p.Game != nil && p.User == u && (!p.Game.removed || slices.Contains(g.started, p.Game))
 }
 
 // GameDataSize is the shortest game data upstream accepts.
