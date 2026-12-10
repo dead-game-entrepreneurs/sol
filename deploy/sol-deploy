@@ -54,13 +54,10 @@ compose() {
 
 compose "$release" config --quiet
 docker build -t "sol-game-service:$revision" "$release"
-# Migrations run at startup and cannot be undone by an older image, so take a dump of this
-# deployment's own before starting the new service. Only a first deployment with the bundled
-# database (no release yet and no database volume) has nothing to dump; a stopped bundled
-# PostgreSQL is started and dumped like a running one. An external database is always dumped.
+# Migrations run at startup and cannot be undone by an older image, so dump the database the
+# deployed release uses first. Only a bundled first deployment (no release, no volume) skips it.
 predeploy=
-# Dump the database the deployed release uses, before any candidate change to PostgreSQL. A
-# release whose Compose project lists the postgres service uses the bundled database.
+# A release whose Compose project lists the postgres service uses the bundled database.
 dbrelease=$release
 [[ -L $base/current ]] && dbrelease=$previous
 services=$(compose "$dbrelease" config --services)
