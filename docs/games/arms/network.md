@@ -149,7 +149,7 @@ character data.
 
 - **Lobbies.** Every chat room and every game is a lobby **[test:
   [stats_test.go](../../../tests/server/stats_test.go)]**:
-  - the six public rooms, always listed (`kind` `public_room`), and private
+  - the six public rooms while someone is in one (`kind` `public_room`), and private
     rooms (`private_room`), with `state` `waiting`, the member count and
     `max_players` `null` (no room capacity is known);
   - games (`kind` `game`; `private` is true for a private game): `waiting`

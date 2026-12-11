@@ -115,11 +115,14 @@ func (r *Service) add(room *Room) {
 	r.rooms = append(r.rooms, room)
 }
 
-// Lobbies lists every room for the stats document. Call it with Runtime.Mu
-// held.
+// Lobbies lists the rooms for the stats document: private rooms and the
+// occupied public ones (docs/stats-api.md). Call it with Runtime.Mu held.
 func (r *Service) Lobbies() []stats.Lobby {
 	out := make([]stats.Lobby, 0, len(r.rooms))
 	for _, room := range r.rooms {
+		if !room.Private && len(room.Members) == 0 {
+			continue
+		}
 		kind := "public_room"
 		if room.Private {
 			kind = "private_room"
