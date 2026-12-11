@@ -137,13 +137,8 @@ func (t *Runtime) Names() []string {
 	return names
 }
 
-// Stats snapshots the title for the stats document: its rooms and games are
-// its lobbies. Call it with RT.Mu held.
+// Stats snapshots the title for the stats document: its games are its
+// lobbies; rooms are chat, so their members are only online. Call it with RT.Mu held.
 func (t *Runtime) Stats() stats.Title {
-	var sources []stats.Source
-	if t.Rooms != nil {
-		sources = append(sources, t.Rooms)
-	}
-	sources = append(sources, t.Games)
-	return stats.Collect(t.RT.Info, t.Login, sources...)
+	return stats.Collect(t.RT.Info, t.Login, t.Games)
 }

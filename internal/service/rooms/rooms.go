@@ -5,12 +5,10 @@ package rooms
 import (
 	"context"
 	"slices"
-	"strconv"
 
 	"github.com/dead-game-entrepreneurs/sol/internal/protocol/realm"
 	"github.com/dead-game-entrepreneurs/sol/internal/service"
 	"github.com/dead-game-entrepreneurs/sol/internal/service/login"
-	"github.com/dead-game-entrepreneurs/sol/internal/service/stats"
 )
 
 // Message IDs this service owns.
@@ -113,30 +111,6 @@ func (r *Service) add(room *Room) {
 	r.next++
 	room.id = r.next
 	r.rooms = append(r.rooms, room)
-}
-
-// Lobbies lists the rooms for the stats document: private rooms and the
-// occupied public ones (docs/stats-api.md). Call it with Runtime.Mu held.
-func (r *Service) Lobbies() []stats.Lobby {
-	out := make([]stats.Lobby, 0, len(r.rooms))
-	for _, room := range r.rooms {
-		if !room.Private && len(room.Members) == 0 {
-			continue
-		}
-		kind := "public_room"
-		if room.Private {
-			kind = "private_room"
-		}
-		out = append(out, stats.Lobby{ID: "room-" + strconv.FormatUint(uint64(room.id), 10),
-			State: stats.Waiting, Players: len(room.Members), Attributes: map[string]any{"kind": kind}})
-	}
-	return out
-}
-
-// Occupies reports whether u is in a room.
-func (r *Service) Occupies(u *login.User) bool {
-	m := service.State(u.Session, r.key)
-	return m.public != nil || m.private != nil
 }
 
 func (r *Service) leave(u *login.User, room *Room) {

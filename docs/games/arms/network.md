@@ -147,17 +147,14 @@ Online characters live on the server **[upstream]**.
 players and lobbies. It carries no names, addresses, message text or
 character data.
 
-- **Lobbies.** Every chat room and every game is a lobby **[test:
-  [stats_test.go](../../../tests/server/stats_test.go)]**:
-  - the six public rooms while someone is in one (`kind` `public_room`), and private
-    rooms (`private_room`), with `state` `waiting`, the member count and
-    `max_players` `null` (no room capacity is known);
-  - games (`kind` `game`; `private` is true for a private game): `waiting`
-    while forming, `playing` with `started_at` once the host sends 0x23.
-    A started game leaves the realm's lists but stays in the document while
-    a signed-in player is attached to it.
-- **IDs.** `room-<n>` and `game-<n>` come from server counters, never from a
-  name.
+- **Lobbies.** Every game is a lobby; chat rooms (public and private) are
+  not, so a player sitting in one counts as online only **[test:
+  [stats_test.go](../../../tests/server/stats_test.go)]**. Games (`kind`
+  `game`; `private` is true for a private game) are `waiting` while forming
+  and `playing` with `started_at` once the host sends 0x23. A started game
+  leaves the realm's lists but stays in the document while a signed-in
+  player is attached to it.
+- **IDs.** `game-<n>` comes from a server counter, never from a name.
 - **Players.** `players_online` counts signed-in sessions; an account cannot
   sign in twice.
   A waiting game's `players` counts the host and joiners recorded by 0x5F; a
