@@ -141,6 +141,45 @@ Online characters live on the server **[upstream]**.
 - **Same-network check.** None that compares a peer's address with the
   client's own **[client]**.
 
+## Stats
+
+`GET /api/v1/stats` ([stats API](../../stats-api.md)) reports this title's
+players and lobbies. It carries no names, addresses, message text or
+character data.
+
+- **Lobbies.** Every chat room and every game is a lobby **[test:
+  [stats_test.go](../../../tests/server/stats_test.go)]**:
+  - the six public rooms, always listed (`kind` `public_room`), and private
+    rooms (`private_room`), with `state` `waiting`, the member count and
+    `max_players` `null` (no room capacity is known);
+  - games (`kind` `game`; `private` is true for a private game): `waiting`
+    while forming, `playing` with `started_at` once the host sends 0x23.
+    A started game leaves the realm's lists but stays in the document while
+    a signed-in player is attached to it.
+- **IDs.** `room-<n>` and `game-<n>` come from server counters, never from a
+  name.
+- **Players.** `players_online` counts signed-in sessions; an account cannot
+  sign in twice.
+  A waiting game's `players` counts the host and joiners recorded by 0x5F; a
+  started game's counts the signed-in players still attached to it.
+  `max_players` is 4 (upstream `GameSession::m_members`).
+- **Settings** (`arms.Codec.Stats`), from a public game's
+  `difficulty,mode,kills,mission,save|name` (0x54). Upstream names the five
+  numbers; what each value means in game is not known, so they are raw:
+
+  | Field | Value | Label |
+  | --- | --- | --- |
+  | `game_type` | `mode <n>`, the second number | [upstream: `m_gameMode`] |
+  | `map` | `mission <n>`, the fourth number | [upstream: `m_mission`] |
+  | `difficulty` | the first number | [upstream: `m_difficulty`] |
+  | `arena_kill_count` | the third number | [upstream: `m_arenaKillCount`, commit `aa3c804`] |
+  | `network_save` | the fifth number | [upstream: `m_networkSave`] |
+
+  A private game (0x56) sends no settings, and game info whose numbers do not
+  parse gives none: `game_type` and `map` are then `null`.
+- **Names.** The game name after `|`, room names and network characters'
+  names and metadata never appear [test].
+
 ## Relay assessment
 
 **Status: peer-hosted, forced relay by default.** Internet play through home
@@ -209,3 +248,6 @@ timeouts a failure signal, but neither is confirmed on a client.
    and then loaded. Accounts, login, friends, rooms and saves work **[run]**.
 6. Whether UdpLibrary encrypts or checksums its packets (only relevant if a
    future rewrite is needed).
+7. What the values of the game info's five numbers mean in game (difficulty
+   names, modes, missions), so the [stats](#stats) can show the names players
+   see instead of `mode 1` and `mission 3`.

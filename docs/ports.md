@@ -11,8 +11,8 @@ this page keeps it clear of everything else.
 | 40800-40899 | TCP | gateway ports, 8 per title, fixed by the discs |
 | 22000-22099 | TCP and UDP | per-title lobby (TCP) and discovery (UDP), 10 per title |
 | 22100-22999 | UDP | per-title relay pools, 100 per title (slots 0-8) |
-| 18090 | TCP, loopback | health listener (`GET /healthz`) |
-| 55442 | TCP, loopback | PostgreSQL (Compose) |
+| 18090 | TCP, loopback | health and stats listener (`GET /healthz`, `GET /api/v1/stats`) |
+| 55442 | TCP, loopback | bundled PostgreSQL (Compose `postgres` profile) |
 
 Each title has a slot `n`:
 
@@ -64,6 +64,9 @@ The operator's other services, at their defaults:
 - AngelWare: 3074, 3075, 2273-2274, relay 20000-20199.
 - Rei Nation: 3658-3659, 9999, 18040-18073, relay 20000-20255.
 - Frankie Dettori: 31200.
+- The shared PostgreSQL server (revival-infra), when a service uses it
+  instead of its bundled database: 55430, loopback
+  ([external PostgreSQL](deployment.md#using-an-external-postgresql)).
 
 None overlap Sol's blocks. Tubisoft also keeps its pools below 32768 for the
 same reason.

@@ -25,6 +25,8 @@ A user is in at most one public and one private room.
 
 - **Provides to games.** `LeavePrivate` (Return to Arms' cancel) and
   `ClosePrivate` (a game that starts closes the room named after it).
+- **Provides to stats.** `Lobbies` (every room, with an opaque ID and its
+  member count) and `Occupies`.
 - **Needs.** The social service's `Ignores`.
 
 ## Differences from upstream

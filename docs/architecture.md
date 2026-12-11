@@ -21,8 +21,11 @@ PostgreSQL (`internal/storage`, migrations applied at startup) and runs
    and attaches the relay to the games service;
 4. binds the eight gateway ports, the lobby port and the discovery port.
 
-It binds everything before serving anything. A health listener on loopback
-answers `GET /healthz` for the container healthcheck.
+It binds everything before serving anything. A listener on loopback answers
+`GET /healthz` for the container healthcheck and `GET /api/v1/stats`, the
+public stats document ([stats API](stats-api.md)), built from each title's
+login, rooms and games under its `Runtime.Mu`. Stats answer only loopback
+clients, even when `SOL_HTTP_BIND` is wider.
 
 ## Runtimes and locking
 

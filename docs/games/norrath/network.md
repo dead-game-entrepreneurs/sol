@@ -183,6 +183,42 @@ Lobby packet type 9, 0xEC bytes, built by the host **[client 0x1104ae8]**:
   Champions of Norrath has no "join succeeded" message; Return to Arms' 0x5F
   is the nearest equivalent **[upstream]**.
 
+## Stats
+
+`GET /api/v1/stats` ([stats API](../../stats-api.md)) reports this title's
+players and lobbies. It carries no names, addresses, message text or
+character data.
+
+- **Lobbies.** Every chat room and every game is a lobby **[test:
+  [stats_test.go](../../../tests/server/stats_test.go)]**:
+  - the six public rooms, always listed (`kind` `public_room`), and private
+    rooms (`private_room`), with `state` `waiting`, the member count and
+    `max_players` `null` (no room capacity is known);
+  - games (`kind` `game`; `private` is true for a private game): `waiting`
+    while forming, `playing` with `started_at` once the host sends 0x23.
+    A started game leaves the realm's lists but stays in the document while
+    a signed-in player is attached to it.
+- **IDs.** `room-<n>` and `game-<n>` come from server counters, never from a
+  name.
+- **Players.** `players_online` counts signed-in sessions; an account cannot
+  sign in twice, and each anonymous `foo` session counts as one player.
+  A waiting game's `players` and `max_players` are the host's `current / max`
+  game data (0x44), as in the game list; a started game's `players` counts the
+  signed-in players attached to it.
+- **Settings** (`norrath.Codec.Stats`):
+
+  | Field | Value | Label |
+  | --- | --- | --- |
+  | `map` | `null` | upstream calls the bracketed part of 0x0A's `name [stage]` the stage (`m_stageName`, `ParseNameAndStage`) [upstream], but whether the client fills it from a menu or the player types it is a [candidate] |
+  | `game_type` | `null`: no mode field is known | |
+  | attributes | none beyond `kind` and `private`; 0x0A's four leading fields are unknown | [upstream comment: "Some kind of match attributes"] |
+
+  The stage could carry player text, which the document must never contain,
+  so it is not reported until a client trace shows it is a fixed level name.
+- **Limit.** Players leave the lobby when a game starts
+  ([local run](#local-run-2026-12-10)), so a started game drops out of the
+  document within seconds while play goes on through the relay.
+
 ## Relay assessment
 
 **Status: peer-hosted, forced relay by default.** Internet play through home
@@ -303,3 +339,6 @@ These are also collected in [retail and PCSX2 tests](../../retail-tests.md).
    upstream's placeholders).
 7. Whether the client verifies the type-4 checksum (irrelevant to the relay,
    which leaves those packets alone).
+8. What the stage in 0x0A's `name [stage]` holds (a level name such as
+   `Kelethin`, or text the player typed). If it is a fixed level name, the
+   [stats](#stats) can report it as the map.

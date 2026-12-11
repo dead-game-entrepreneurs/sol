@@ -4,8 +4,10 @@ package titletest
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"net/netip"
 	"os"
 	"sync"
@@ -38,7 +40,9 @@ type Options struct {
 type Title struct {
 	Binding app.Binding
 	Runtime *title.Runtime
-	clock   *Clock
+	// HTTP is the process's health and stats listener, shared by its titles.
+	HTTP  netip.AddrPort
+	clock *Clock
 }
 
 // Lobby is the title's lobby endpoint.
@@ -54,6 +58,18 @@ func (t *Title) Gateway() netip.AddrPort {
 // Dial opens a lobby connection from local.
 func (t *Title) Dial(tb testing.TB, local string) *realmtest.Client {
 	return realmtest.Dial(tb, netip.MustParseAddr(local), t.Lobby(), t.Binding.Info.RequestVersion)
+}
+
+// Get fetches path from the HTTP listener and returns the response and its body.
+func (t *Title) Get(tb testing.TB, path string) (*http.Response, []byte) {
+	tb.Helper()
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Get("http://" + t.HTTP.String() + path)
+	require.NoError(tb, err)
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(tb, err)
+	return resp, body
 }
 
 // Advance moves the title's clock forward.
@@ -103,7 +119,7 @@ func Start(t testing.TB, opts Options, defs ...title.Definition) map[string]*Tit
 		first := freeRange(t, opts.RelayPorts, used)
 		b := app.Binding{Info: info, RelayMode: opts.Mode, RelayFirst: first, RelayLast: first + opts.RelayPorts - 1}
 		cfg.Games = append(cfg.Games, b)
-		out[info.Slug] = &Title{Binding: b, clock: &Clock{}}
+		out[info.Slug] = &Title{Binding: b, HTTP: netip.AddrPortFrom(Server, uint16(cfg.HTTPPort)), clock: &Clock{}}
 	}
 	level := slog.LevelWarn
 	if os.Getenv("SOL_TEST_LOG") != "" {

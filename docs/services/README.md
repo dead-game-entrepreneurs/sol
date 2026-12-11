@@ -17,6 +17,7 @@ depend on it. A title composes the services it uses in
 | Discovery | `discovery` | the UDP discovery port | [discovery.md](discovery.md) |
 | Relay | `relay` | the UDP relay pool | [relay.md](relay.md) |
 | Characters | `characters` | 0x58, 0x5A to 0x5E | [characters.md](characters.md) |
+| Stats | `stats` | `GET /api/v1/stats` on the loopback HTTP listener: counts and settings from login, rooms and games (codec hook `games.Codec.Stats`) | [stats API](../stats-api.md) |
 
 ## Composition
 

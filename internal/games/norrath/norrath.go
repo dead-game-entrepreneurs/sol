@@ -25,6 +25,7 @@ import (
 var Info = game.Info{
 	Slug:           "norrath",
 	DisplayName:    "Champions of Norrath",
+	Platform:       "PS2",
 	RequestVersion: 2,
 	GatewayPort:    40800,
 	LobbyPort:      22000,
@@ -81,6 +82,10 @@ func (Codec) DecodeCreate(r *realm.Reader, private bool) (games.Create, error) {
 	}
 	return games.Create{Name: name + " [" + stage + "]"}, r.Err()
 }
+
+// Stats reports no settings: the stage may be player text, so it is not a map
+// until client evidence shows otherwise (docs/games/norrath/network.md#stats).
+func (Codec) Stats(*games.Game) games.Settings { return games.Settings{} }
 
 // NameAndStage splits "name [stage]" (upstream ParseNameAndStage).
 func NameAndStage(info string) (name, stage string) {

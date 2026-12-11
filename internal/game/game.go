@@ -23,8 +23,9 @@ const GatewayPorts = 8
 // Info is a title's identity: what configuration and logs need to know
 // before any service is built.
 type Info struct {
-	// Slug names the title in configuration (SOL_<SLUG>_*) and logs.
-	Slug, DisplayName string
+	// Slug names the title in configuration (SOL_<SLUG>_*) and logs;
+	// DisplayName and Platform are as the README lists them.
+	Slug, DisplayName, Platform string
 	// RequestVersion is the version field the title's requests carry.
 	RequestVersion uint32
 	// GatewayPort is the first of GatewayPorts TCP gateway listeners; the

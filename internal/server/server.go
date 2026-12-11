@@ -1,10 +1,11 @@
 // Package server runs the process: one service runtime per enabled title,
-// built from its title.Definition, and the health listener. It binds every
-// listener before serving any of them.
+// built from its title.Definition, and the loopback HTTP listener (health and
+// stats). It binds every listener before serving any of them.
 package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -20,6 +21,7 @@ import (
 	"github.com/dead-game-entrepreneurs/sol/internal/service"
 	"github.com/dead-game-entrepreneurs/sol/internal/service/discovery"
 	"github.com/dead-game-entrepreneurs/sol/internal/service/relay"
+	"github.com/dead-game-entrepreneurs/sol/internal/service/stats"
 	"github.com/dead-game-entrepreneurs/sol/internal/storage"
 	"github.com/dead-game-entrepreneurs/sol/internal/title"
 )
@@ -27,6 +29,9 @@ import (
 // SessionTimeout is a connection's idle limit (upstream disconnects a client
 // silent for 30 seconds; clients send keep-alives, message 0x24).
 const SessionTimeout = 30 * time.Second
+
+// StatsService is this service's name in the stats document.
+const StatsService = "sol"
 
 // Options are the process-wide dependencies.
 type Options struct {
@@ -113,6 +118,8 @@ type process struct {
 	policy  *app.AccessPolicy
 	tasks   []task
 	closers []func()
+	// titles are the assembled titles in configuration order.
+	titles []*title.Runtime
 }
 
 func (p *process) listenTCP(log *slog.Logger, name string, addr netip.Addr, port int) (net.Listener, error) {
@@ -230,6 +237,7 @@ func (p *process) title(ctx context.Context, binding app.Binding) error {
 			return discovery.Serve(ctx, rt, disc, p.policy.Allowed, tr.Games.Discover)
 		}},
 	)
+	p.titles = append(p.titles, tr)
 	if p.o.Runtimes != nil {
 		p.o.Runtimes(tr)
 	}
@@ -270,7 +278,8 @@ func (p *process) relay(ctx context.Context, log *slog.Logger, binding app.Bindi
 	return nil
 }
 
-// health serves GET /healthz for the container healthcheck.
+// health serves GET /healthz for the container healthcheck and
+// GET /api/v1/stats (docs/stats-api.md), on loopback by default.
 func (p *process) health() error {
 	cfg := p.o.Config
 	ln, err := p.listenTCP(p.o.Log, "health", cfg.HTTPBind, cfg.HTTPPort)
@@ -282,6 +291,7 @@ func (p *process) health() error {
 		w.Header().Set("Content-Type", "text/plain")
 		w.Write([]byte("ok"))
 	})
+	mux.HandleFunc("GET /api/v1/stats", p.stats)
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	p.tasks = append(p.tasks, task{"health", func(ctx context.Context) error {
 		stop := context.AfterFunc(ctx, func() { srv.Close() })
@@ -292,6 +302,32 @@ func (p *process) health() error {
 		return ctx.Err()
 	}})
 	return nil
+}
+
+// stats serves the stats document to loopback clients only, whatever
+// SOL_HTTP_BIND is, snapshotting each title under its lock.
+func (p *process) stats(w http.ResponseWriter, r *http.Request) {
+	if peer, err := netip.ParseAddrPort(r.RemoteAddr); err != nil || !peer.Addr().Unmap().IsLoopback() {
+		http.NotFound(w, r)
+		return
+	}
+	doc := stats.Document{Schema: stats.Schema, Service: StatsService, GeneratedAt: stats.Timestamp(time.Now()),
+		Games: make([]stats.Title, 0, len(p.titles))}
+	for _, tr := range p.titles {
+		tr.RT.Mu.Lock()
+		doc.Games = append(doc.Games, tr.Stats())
+		tr.RT.Mu.Unlock()
+	}
+	body, err := json.Marshal(doc)
+	if err != nil {
+		p.o.Log.Error("stats encoding failed", "err", err)
+		http.Error(w, "stats unavailable", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(body)
+	p.o.Log.Debug("stats served", "titles", len(doc.Games))
 }
 
 // Healthcheck asks a running server's health listener at addr.

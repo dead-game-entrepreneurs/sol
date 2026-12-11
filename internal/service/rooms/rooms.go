@@ -5,10 +5,12 @@ package rooms
 import (
 	"context"
 	"slices"
+	"strconv"
 
 	"github.com/dead-game-entrepreneurs/sol/internal/protocol/realm"
 	"github.com/dead-game-entrepreneurs/sol/internal/service"
 	"github.com/dead-game-entrepreneurs/sol/internal/service/login"
+	"github.com/dead-game-entrepreneurs/sol/internal/service/stats"
 )
 
 // Message IDs this service owns.
@@ -54,6 +56,8 @@ type Room struct {
 	Banner  string
 	Private bool
 	Members []*login.User
+	// id identifies the room in the stats document.
+	id uint32
 }
 
 type membership struct{ public, private *Room }
@@ -65,13 +69,14 @@ type Service struct {
 	ignorer Ignorer
 	rooms   []*Room
 	key     *service.Key[membership]
+	next    uint32
 }
 
 // New registers the service's handlers. ignorer may be nil.
 func New(rt *service.Runtime, users Users, ignorer Ignorer, opts Options) *Service {
 	r := &Service{rt: rt, users: users, ignorer: ignorer, key: service.NewKey[membership]("rooms")}
 	for _, name := range opts.Public {
-		r.rooms = append(r.rooms, &Room{Name: name})
+		r.add(&Room{Name: name})
 	}
 	users.OnLeave(func(u *login.User) {
 		m := service.State(u.Session, r.key)
@@ -102,6 +107,33 @@ func (r *Service) Find(name string) *Room {
 		}
 	}
 	return nil
+}
+
+func (r *Service) add(room *Room) {
+	r.next++
+	room.id = r.next
+	r.rooms = append(r.rooms, room)
+}
+
+// Lobbies lists every room for the stats document. Call it with Runtime.Mu
+// held.
+func (r *Service) Lobbies() []stats.Lobby {
+	out := make([]stats.Lobby, 0, len(r.rooms))
+	for _, room := range r.rooms {
+		kind := "public_room"
+		if room.Private {
+			kind = "private_room"
+		}
+		out = append(out, stats.Lobby{ID: "room-" + strconv.FormatUint(uint64(room.id), 10),
+			State: stats.Waiting, Players: len(room.Members), Attributes: map[string]any{"kind": kind}})
+	}
+	return out
+}
+
+// Occupies reports whether u is in a room.
+func (r *Service) Occupies(u *login.User) bool {
+	m := service.State(u.Session, r.key)
+	return m.public != nil || m.private != nil
 }
 
 func (r *Service) leave(u *login.User, room *Room) {
@@ -256,7 +288,7 @@ func (r *Service) create(_ context.Context, s *service.Session, req *realm.Reque
 		r.leave(u, m.private)
 	}
 	room := &Room{Name: name, Private: true, Members: []*login.User{u}}
-	r.rooms = append(r.rooms, room)
+	r.add(room)
 	m.private = room
 	s.Log.Info("room created", "room", name)
 	return reply(s, req, ReplySuccess)

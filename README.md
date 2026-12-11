@@ -62,7 +62,9 @@ curl --noproxy '*' 'http://127.0.0.1:18090/healthz'
 
 Compose starts PostgreSQL and the game service. The game service uses host
 networking so it sees players' real addresses. On a host with several IPv4
-addresses, set `SOL_BIND_IP` to the one Sol should use.
+addresses, set `SOL_BIND_IP` to the one Sol should use. To use an existing
+PostgreSQL server instead of the bundled one, set `COMPOSE_PROFILES=` and
+`SOL_DATABASE_URL` ([external PostgreSQL](docs/deployment.md#using-an-external-postgresql)).
 [Deployment](docs/deployment.md) covers configuration, backups, upgrades and
 the automatic deployment of `main`.
 
@@ -88,7 +90,8 @@ For each enabled game, open its ports on the server (defaults; see
 | `norrath` | 40800-40807 (gateway), 22000 (lobby) | 22001 (discovery), relay 22100-22199 |
 | `arms` | 40810-40817 (gateway), 22010 (lobby) | 22011 (discovery), relay 22200-22299 |
 
-The health listener and PostgreSQL stay on loopback. **Players open nothing.**
+The health and stats listener (`/healthz`, [`/api/v1/stats`](docs/stats-api.md))
+and PostgreSQL stay on loopback. **Players open nothing.**
 
 ### Relay
 
@@ -114,7 +117,7 @@ See the [relay service](docs/services/relay.md) and the relay assessments for
 ## Accounts, data and logs
 
 Accounts, friends, ignore lists and network characters live in PostgreSQL
-(the `sol-postgres` volume).
+(the `sol-postgres` volume, or Sol's database on an external server).
 
 - **Passwords** are stored as salted scrypt hashes.
 - **Account creation fields.** Return to Arms also asks for an e-mail address
