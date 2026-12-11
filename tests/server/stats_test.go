@@ -183,13 +183,9 @@ func TestStatsDocument(t *testing.T) {
 	require.Equal(t, []string{"arms", "Champions: Return to Arms", "PS2"}, []string{a.Slug, a.Name, a.Platform})
 
 	require.Equal(t, 2, a.PlayersOnline)
-	require.Equal(t, 2, a.PlayersInLobbies, "one in a public room and a game, one in a private room")
-	public := lobbies(a, "public_room")
-	require.Len(t, public, 1, "only the occupied public room")
-	require.Equal(t, 1, public[0].Players)
-	private := lobbies(a, "private_room")
-	require.Len(t, private, 1)
-	require.Equal(t, 1, private[0].Players)
+	require.Equal(t, 1, a.PlayersInLobbies, "the host is in a game; a player only in a private room is online")
+	require.Empty(t, lobbies(a, "public_room"), "chat rooms are not listed")
+	require.Empty(t, lobbies(a, "private_room"), "chat rooms are not listed")
 	games := lobbies(a, "game")
 	require.Len(t, games, 1)
 	g := games[0]
