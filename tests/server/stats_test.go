@@ -184,7 +184,9 @@ func TestStatsDocument(t *testing.T) {
 
 	require.Equal(t, 2, a.PlayersOnline)
 	require.Equal(t, 2, a.PlayersInLobbies, "one in a public room and a game, one in a private room")
-	require.Len(t, lobbies(a, "public_room"), len(arms.PublicRooms))
+	public := lobbies(a, "public_room")
+	require.Len(t, public, 1, "only the occupied public room")
+	require.Equal(t, 1, public[0].Players)
 	private := lobbies(a, "private_room")
 	require.Len(t, private, 1)
 	require.Equal(t, 1, private[0].Players)
@@ -242,12 +244,7 @@ func TestStatsListTitlesWithNobodyOnline(t *testing.T) {
 		require.Equal(t, slug, g.Slug)
 		require.Zero(t, g.PlayersOnline)
 		require.Zero(t, g.PlayersInLobbies)
-		require.Len(t, g.Lobbies, 6, "only the empty public rooms")
-		for _, l := range g.Lobbies {
-			require.Equal(t, stats.Waiting, l.State)
-			require.Zero(t, l.Players)
-			require.Equal(t, map[string]any{"kind": "public_room"}, l.Attributes)
-		}
+		require.Empty(t, g.Lobbies, "empty public rooms are not listed")
 	}
 }
 
